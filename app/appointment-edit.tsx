@@ -311,7 +311,11 @@ function EditForm({
           ) : (searchResults ?? []).length === 0 ? (
             <Text style={styles.resultsEmpty}>No patients matched.</Text>
           ) : (
-            (searchResults ?? []).slice(0, 6).map((p) => (
+            // Render ALL matches (the page itself scrolls). The old
+            // `.slice(0, 6)` silently dropped the 7th+ match, so a common name
+            // (e.g. "Elie") hid patients further down — the backend already
+            // returns up to 20 ranked matches.
+            (searchResults ?? []).map((p) => (
               <Pressable
                 key={p.id}
                 accessibilityRole="button"
