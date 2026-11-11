@@ -45,6 +45,9 @@ export const endpoints = {
     // grouped into threads by patient phone. Live updates arrive on the
     // `displayPatientWhatsApp` socket event.
     list: '/getChats',
+    // Raw OGG/Opus bytes of one inbound voice note (token-protected). Built
+    // into an absolute URL and downloaded WITH the auth header before playback.
+    audio: (chatId: number | string) => `/chat_audio/${chatId}`,
   },
   documents: {
     // Patient files (X-rays + documents). upload: multipart (file, patientId,

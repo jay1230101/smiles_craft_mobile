@@ -9,7 +9,7 @@ import { z } from 'zod';
 const DOB_REGEX = /^(\d{2})-(\d{2})-(\d{4})$/;
 const DIGITS_ONLY = /^[0-9]+$/;
 
-// Name, Family, Phone, Clinician are required; the rest is optional.
+// Name, Family, Phone are required; the rest is optional.
 export const patientSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   family: z.string().trim().min(1, 'Family name is required'),
@@ -38,7 +38,6 @@ export const patientSchema = z.object({
     .min(6, 'Phone is required')
     .regex(DIGITS_ONLY, 'Digits only, no spaces or symbols'),
   gender: z.string().trim().optional(),
-  doctor: z.number().int().positive('Clinician is required'),
   allergy: z.string().trim().optional(),
 });
 

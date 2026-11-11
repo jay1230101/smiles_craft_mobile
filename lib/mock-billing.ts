@@ -236,7 +236,14 @@ export function applyMockPayment(input: RecordPaymentInput): RecordPaymentRespon
   const lineItems: BillReceiptData['lineItems'] = selected.map((enc) => ({
     procedure: enc.procedure,
     toothNumber: enc.toothNumber,
-    amount: enc.remainingBalance,
+    doctor: enc.doctor,
+    visitDate: enc.date ?? undefined,
+    fees: enc.fees,
+    quantity: enc.quantity ?? 1,
+    discount: enc.discount,
+    netPrice: enc.netPrice,
+    previousPayment: enc.previousPayment,
+    balance: enc.remainingBalance,
   }));
   // Apply the payment across the selected bills so the demo store's balances
   // drop realistically.
@@ -257,7 +264,13 @@ export function applyMockPayment(input: RecordPaymentInput): RecordPaymentRespon
       receiptNumber: `RCT-${Date.now().toString().slice(-6)}`,
       date: new Date().toISOString(),
       patient: patient ?? { id: input.patient_id, name: '', family: '', phone: '' },
+      doctor: selected[0]?.doctor,
+      paymentMethod: input.method ?? 'cash',
       lineItems,
+      total: lineItems.reduce((s, li) => s + li.netPrice, 0),
+      totalDiscount: lineItems.reduce((s, li) => s + li.discount, 0),
+      totalPreviousPayment: lineItems.reduce((s, li) => s + li.previousPayment, 0),
+      availableCredit: input.availableCredit ?? 0,
       amountPaid: input.amountPaid - remaining,
       remainingBalance: newRemaining,
       currency: 'USD',

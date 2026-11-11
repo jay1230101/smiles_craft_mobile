@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { Screen } from '@/components/screen';
+import { VoiceMessage } from '@/components/voice-message';
 import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
 import { usePatientChats } from '@/hooks/use-patient-chats';
 import { useChatUnreadStore } from '@/store/chat-unread';
@@ -123,7 +124,11 @@ function ThreadCard({ thread }: { thread: ChatThread }) {
       <View style={styles.messages}>
         {thread.messages.map((m, idx) => (
           <View key={`${thread.patient_phone}-${idx}`} style={styles.bubble}>
-            <Text style={styles.bubbleText}>{m.message}</Text>
+            {m.message_type === 'audio' && m.chat_id != null ? (
+              <VoiceMessage chatId={m.chat_id} />
+            ) : (
+              <Text style={styles.bubbleText}>{m.message}</Text>
+            )}
             <Text style={styles.bubbleTime}>{m.timestamp}</Text>
           </View>
         ))}

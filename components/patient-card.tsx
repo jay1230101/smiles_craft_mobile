@@ -12,7 +12,9 @@ import {
 
 import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
 import { ms, s, screenWidth } from '@/lib/responsive';
+import { useActiveAppointmentStore } from '@/store/active-appointment';
 import { colors, spacing, typography } from '@/theme';
+import type { BackendEvent } from '@/types/appointments';
 import type { PatientListItem } from '@/types/patients';
 
 type Anchor = { top: number; right: number };
@@ -39,6 +41,7 @@ function PatientCardBase({ patient, onEdit, onDelete }: Props) {
   // menu item when the role isn't granted it.
   const { can } = useAuthorizedPages();
   const canFiles = can('documentation');
+  const setActiveEvent = useActiveAppointmentStore((s) => s.setEvent);
 
   const initials = getInitials(patient.name, patient.family);
   const age = ageFromDob(patient.dob);
@@ -148,6 +151,18 @@ function PatientCardBase({ patient, onEdit, onDelete }: Props) {
                 accessibilityRole="button"
                 onPress={() => {
                   closeMenu();
+                  setActiveEvent(patientToHistoryEvent(patient));
+                  router.push('/clinical-history' as never);
+                }}
+                style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}>
+                <Ionicons name="library-outline" size={ms(18)} color={HEADING_COLOR} />
+                <Text style={[styles.menuLabel, { color: HEADING_COLOR }]}>Clinical History</Text>
+              </Pressable>
+              <View style={styles.menuDivider} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  closeMenu();
                   onDelete?.(patient);
                 }}
                 style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}>
@@ -173,6 +188,35 @@ function DetailCell({ label, value }: { label: string; value: string }) {
       </Text>
     </View>
   );
+}
+
+// Clinical History reads its patient from the shared active-appointment store
+// (the same store the calendar popover populates). The screen only consumes
+// name, family, patientId and medical_history; the store holds a full
+// BackendEvent, so the remaining fields are filled with inert defaults.
+function patientToHistoryEvent(patient: PatientListItem): BackendEvent {
+  return {
+    start: '',
+    end: '',
+    id: patient.id,
+    dob: patient.dob ?? null,
+    phone: patient.phone ?? null,
+    name: patient.name,
+    family: patient.family ?? '',
+    doctor: '',
+    visit_date: '',
+    resourceId: 0,
+    patientId: patient.id,
+    extendedProps: {
+      procedure: null,
+      isBookingWhatsappSent: false,
+      isAppointmentWhatsappSent: false,
+      isAppointmentConfirmed: false,
+      isAppointmentCancelled: false,
+      mainId: 0,
+      medical_history: patient.allergy ?? null,
+    },
+  };
 }
 
 function getInitials(name?: string, family?: string): string {

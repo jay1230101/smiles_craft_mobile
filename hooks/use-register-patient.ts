@@ -21,8 +21,6 @@ export function useRegisterPatient() {
           phone: payload.phone,
           gender: payload.gender,
           allergy: payload.allergy,
-          doctor_id: payload.doctor,
-          doctor_name: 'Dr Emily Chen',
         });
         return { status: 200, message: 'Patient registered (demo).' };
       }

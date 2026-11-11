@@ -11,6 +11,7 @@ import { DoctorPicker } from '@/components/doctor-picker';
 import { DraggableDayTimeline } from '@/components/draggable-day-timeline';
 import { Screen } from '@/components/screen';
 import { type AppointmentStatus } from '@/components/status-pill';
+import { WeekTimeGrid } from '@/components/week-time-grid';
 import { useAllEvents } from '@/hooks/use-appointments';
 import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useMappedDoctors } from '@/hooks/use-mapped-doctors';
@@ -19,7 +20,6 @@ import {
   deriveStatus,
   eventMatchesDoctor,
   eventsForDate,
-  formatDoctorName,
   formatEventTime,
   todayYMD,
 } from '@/lib/appointments';
@@ -149,47 +149,50 @@ export default function CalendarScreen() {
     const prettyOld = `${formatEventTime(event.start)} - ${formatEventTime(event.end)}`;
     const prettyNew = `${formatEventTime(newStart.toISOString())} - ${formatEventTime(newEnd.toISOString())}`;
 
+    // Move the appointment to the new slot. The patient WhatsApp is sent only
+    // when the user explicitly opts in (sendWhatsApp=true); the reschedule
+    // itself happens regardless. This matches the web reschedule and the
+    // Edit / New screens, where "Send WhatsApp" is off unless chosen.
+    const doReschedule = async (sendWhatsApp: boolean) => {
+      const dateIso = isoDate(newStart);
+      const payload: UpdateAppointmentRequest = {
+        eventId: event.id,
+        name: event.name ?? '',
+        family: event.family ?? '',
+        dob: normalizeDob(event.dob ?? ''),
+        phone: ensureLeadingPlus(event.phone ?? ''),
+        date: dateIso,
+        start_iso: toTzAwareIso(newStart),
+        end_iso: toTzAwareIso(newEnd),
+        proc: event.extendedProps?.procedure ?? '',
+        resourceId: Number(event.resourceId),
+        doctor_name: event.doctor ?? '',
+        booking_reminder: sendWhatsApp,
+      };
+      try {
+        const res = await updateAppointment.mutateAsync(payload);
+        if (res.status !== 'success') {
+          Alert.alert('Could not reschedule', res.message || 'Try again.');
+        }
+      } catch (err) {
+        Alert.alert(
+          'Could not reschedule',
+          err instanceof Error ? err.message : 'Try again.',
+        );
+      }
+    };
+
+    // Drag-drop on a small screen is easy to trigger by accident, so confirm
+    // the move. The same prompt asks whether to notify the patient by WhatsApp,
+    // so nothing is sent automatically: only "Reschedule & WhatsApp" sends it;
+    // "Reschedule only", "Cancel", or dismissing sends nothing.
     Alert.alert(
       'Reschedule appointment',
       `Move from ${prettyOld} to ${prettyNew}?`,
       [
         { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reschedule',
-          onPress: async () => {
-            const dateIso = isoDate(newStart);
-            const payload: UpdateAppointmentRequest = {
-              eventId: event.id,
-              name: event.name ?? '',
-              family: event.family ?? '',
-              dob: normalizeDob(event.dob ?? ''),
-              phone: ensureLeadingPlus(event.phone ?? ''),
-              date: dateIso,
-              start_iso: toTzAwareIso(newStart),
-              end_iso: toTzAwareIso(newEnd),
-              proc: event.extendedProps?.procedure ?? '',
-              resourceId: Number(event.resourceId),
-              doctor_name: event.doctor ?? '',
-              // Dragging an appointment to a new slot is a reschedule, so tell
-              // the backend to send the patient a fresh WhatsApp confirmation
-              // (booking_reminder=true is the same flag the web reschedule
-              // uses; the backend skips the send when nothing actually
-              // changed, so this never double-notifies).
-              booking_reminder: true,
-            };
-            try {
-              const res = await updateAppointment.mutateAsync(payload);
-              if (res.status !== 'success') {
-                Alert.alert('Could not reschedule', res.message || 'Try again.');
-              }
-            } catch (err) {
-              Alert.alert(
-                'Could not reschedule',
-                err instanceof Error ? err.message : 'Try again.',
-              );
-            }
-          },
-        },
+        { text: 'Reschedule only', onPress: () => doReschedule(false) },
+        { text: 'Reschedule & WhatsApp', onPress: () => doReschedule(true) },
       ],
     );
   };
@@ -248,12 +251,15 @@ export default function CalendarScreen() {
   };
 
   // Horizontal swipe → advance the calendar by one unit in the active view
-  // (day / week / month). activeOffsetX only fires the gesture once the
-  // finger has moved ≥ 20dp horizontally, and failOffsetY bails as soon as
-  // vertical movement dominates — that keeps vertical scroll on the day
-  // timeline and the long-press drag on event cards working normally.
+  // (day / month). activeOffsetX only fires the gesture once the finger has
+  // moved ≥ 20dp horizontally, and failOffsetY bails as soon as vertical
+  // movement dominates — that keeps vertical scroll on the day timeline and
+  // the long-press drag on event cards working normally. Disabled in Week
+  // view, where a horizontal drag scrolls the day columns instead (weeks are
+  // changed with the chevrons).
   const SWIPE_TRIGGER = 60;
   const swipeGesture = Gesture.Pan()
+    .enabled(view !== 'Week')
     .activeOffsetX([-20, 20])
     .failOffsetY([-15, 15])
     .onEnd((e) => {
@@ -339,13 +345,17 @@ export default function CalendarScreen() {
           onReschedule={handleReschedule}
         />
       ) : view === 'Week' ? (
-        <WeekView
+        <WeekTimeGrid
           events={events}
           selectedDate={selectedDate}
-          allDoctorsView={isAllDoctorsView}
-          onSelectDate={setSelectedDate}
+          dayStartHour={dayStartHour}
+          dayEndHour={dayEndHour}
+          slotMinutes={slotMinutes}
           onSelectEvent={handleSelectEvent}
-          onAddAppointment={() => openNewAppointment(dayStartHour)}
+          onOpenDay={(date) => {
+            setSelectedDate(date);
+            setView('Day');
+          }}
         />
       ) : (
         <MonthView
@@ -390,103 +400,6 @@ export default function CalendarScreen() {
 // DayView removed — replaced by the continuous DraggableDayTimeline.
 // Drag-and-drop reschedule requires a continuous y-axis; the previous
 // hour-bucketed layout couldn't support it.
-
-function WeekView({
-  events,
-  selectedDate,
-  allDoctorsView,
-  onSelectDate,
-  onSelectEvent,
-  onAddAppointment,
-}: {
-  events: BackendEvent[];
-  selectedDate: Date;
-  allDoctorsView: boolean;
-  onSelectDate: (date: Date) => void;
-  onSelectEvent: (event: BackendEvent) => void;
-  onAddAppointment: () => void;
-}) {
-  const weekDates = useMemo(() => {
-    const start = startOfWeekMonday(selectedDate);
-    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  }, [selectedDate]);
-
-  const selectedYMD = todayYMD(selectedDate);
-  const dayEvents = useMemo(
-    () => eventsForDate(events, selectedYMD).sort(byStartTime),
-    [events, selectedYMD],
-  );
-
-  return (
-    <View style={styles.weekView}>
-      <View style={styles.weekStrip}>
-        {weekDates.map((d) => {
-          const isActive = todayYMD(d) === selectedYMD;
-          const weekday = d.toLocaleDateString('en-US', { weekday: 'short' });
-          return (
-            <Pressable
-              key={d.toISOString()}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isActive }}
-              onPress={() => onSelectDate(d)}
-              style={[styles.dayPill, isActive && styles.dayPillActive]}>
-              <Text
-                style={[
-                  styles.dayPillLabel,
-                  isActive && styles.dayPillTextActive,
-                ]}>
-                {weekday}
-              </Text>
-              <Text
-                style={[
-                  styles.dayPillDate,
-                  isActive && styles.dayPillTextActive,
-                ]}>
-                {d.getDate()}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {dayEvents.length === 0 ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Book an appointment on this day"
-          onPress={onAddAppointment}
-          style={({ pressed }) => [
-            styles.weekEmpty,
-            styles.weekEmptyTappable,
-            pressed && styles.pressed,
-          ]}>
-          <Ionicons name="add-circle-outline" size={ms(22)} color={colors.primary[500]} />
-          <Text style={styles.weekEmptyTappableText}>
-            Tap to book an appointment on this day
-          </Text>
-        </Pressable>
-      ) : (
-        <View style={styles.weekList}>
-          {dayEvents.map((e) => (
-            <WeekCard
-              key={String(e.extendedProps?.mainId ?? e.id)}
-              event={e}
-              allDoctorsView={allDoctorsView}
-              onPress={() => onSelectEvent(e)}
-            />
-          ))}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Book another appointment on this day"
-            onPress={onAddAppointment}
-            style={({ pressed }) => [styles.weekAddRow, pressed && styles.pressed]}>
-            <Ionicons name="add-circle-outline" size={ms(20)} color={colors.primary[500]} />
-            <Text style={styles.weekAddText}>Book another appointment</Text>
-          </Pressable>
-        </View>
-      )}
-    </View>
-  );
-}
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const STATUS_ORDER: AppointmentStatus[] = ['confirmed', 'unconfirmed', 'cancelled'];
@@ -615,54 +528,6 @@ function uniqueStatusesFor(events: BackendEvent[]): AppointmentStatus[] {
   return STATUS_ORDER.filter((s) => present.has(s));
 }
 
-// TimeRow / EmptySlot / SlotCard were replaced by DraggableDayTimeline +
-// DraggableEventCard in components/draggable-day-timeline.tsx, which uses
-// a continuous-pixel y-axis so long-press drag-and-drop can reschedule
-// against real time geometry instead of discrete hour buckets.
-
-function WeekCard({
-  event,
-  allDoctorsView,
-  onPress,
-}: {
-  event: BackendEvent;
-  allDoctorsView: boolean;
-  onPress: () => void;
-}) {
-  const procedure = event.extendedProps?.procedure ?? '';
-  const palette = paletteForEvent(event);
-  const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
-  const subtitle = procedure
-    ? `${formatEventTime(event.start)} - ${procedure}`
-    : formatEventTime(event.start);
-  // Week view keeps the start time and adds the doctor's name on its own line
-  // beneath it when viewing All Doctors (client request).
-  const doctor = allDoctorsView ? formatDoctorName(event.doctor) : '';
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open appointment for ${fullName || 'patient'}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.weekCard,
-        { backgroundColor: palette.bg, borderLeftColor: palette.border },
-        pressed && styles.pressed,
-      ]}>
-      <View style={[styles.statusDot, { backgroundColor: palette.dot }]} />
-      <Text style={styles.slotName} numberOfLines={1}>
-        {fullName || 'Unknown'}
-      </Text>
-      <Text style={styles.slotTime}>{subtitle}</Text>
-      {doctor ? (
-        <Text style={styles.slotDoctor} numberOfLines={1}>
-          {doctor}
-        </Text>
-      ) : null}
-    </Pressable>
-  );
-}
-
 // Calendar cards are colour-coded by DOCTOR so multi-doctor schedules are
 // easy to scan at a glance. We mirror the web app's exact hash function
 // (`colorForDoctor` in pages/Calendar/Calendar.jsx) so a given doctor's
@@ -680,17 +545,6 @@ function statusPalette(status: AppointmentStatus): { border: string; bg: string;
       // render an identical yellow for unconfirmed status.
       return { border: colors.warning[500], bg: colors.warning[10], dot: colors.warning[500] };
   }
-}
-
-// Confirmed = green, Cancelled = red, Unconfirmed = yellow (single tone).
-// Unconfirmed used to fall through to a per-doctor hue palette which
-// cycled through emerald / amber / indigo / violet — the emerald looked
-// almost identical to the confirmed green, which the client flagged as
-// confusing (same status, different colors depending on the doctor's
-// name). Anchor all three statuses to the shared statusPalette so the
-// day-summary badges and the calendar cards line up 1:1.
-function paletteForEvent(event: BackendEvent): { border: string; bg: string; dot: string } {
-  return statusPalette(deriveStatus(event));
 }
 
 // Reschedule helpers. Backend stores DOB as "DD-Month-YYYY" so re-sending
@@ -737,25 +591,6 @@ function toTzAwareIso(d: Date): string {
   const oh = String(Math.floor(Math.abs(offsetMin) / 60)).padStart(2, '0');
   const om = String(Math.abs(offsetMin) % 60).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}T${hh}:${mi}:00${sign}${oh}:${om}`;
-}
-
-function startOfWeekMonday(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return d;
-}
-
-function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
-}
-
-function byStartTime(a: BackendEvent, b: BackendEvent): number {
-  return new Date(a.start).getTime() - new Date(b.start).getTime();
 }
 
 const styles = StyleSheet.create({
@@ -857,110 +692,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 6,
-  },
-  // Used by WeekCard (still rendered inline by the Week view).
-  statusDot: {
-    position: 'absolute',
-    top: spacing.md,
-    right: spacing.md,
-    width: s(8),
-    height: s(8),
-    borderRadius: radius.pill,
-  },
-  slotName: {
-    ...typography.title.medium,
-    fontFamily: 'Inter_600SemiBold',
-    color: colors.neutral[500],
-  },
-  slotTime: {
-    ...typography.body.medium,
-    color: colors.text.secondary,
-  },
-  // Doctor name line under the time in Week view's All-Doctors mode. Slightly
-  // smaller than the time line so it reads as a secondary detail.
-  slotDoctor: {
-    ...typography.body.small,
-    color: colors.text.secondary,
-  },
-  weekView: {
-    gap: spacing.lg,
-  },
-  weekStrip: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  dayPill: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.background.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  dayPillActive: {
-    backgroundColor: colors.primary[500],
-  },
-  dayPillLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: ms(11),
-    color: colors.text.secondary,
-  },
-  dayPillDate: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: ms(16),
-    color: colors.neutral[500],
-  },
-  dayPillTextActive: {
-    color: colors.text.inverse,
-  },
-  weekList: {
-    gap: spacing.md,
-  },
-  weekCard: {
-    borderLeftWidth: 4,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingRight: spacing.xl,
-    gap: 2,
-    position: 'relative',
-  },
-  weekEmpty: {
-    paddingVertical: spacing.huge,
-    alignItems: 'center',
-  },
-  weekEmptyTappable: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingVertical: spacing.xl,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border.subtle,
-    borderRadius: radius.lg,
-    justifyContent: 'center',
-  },
-  weekEmptyTappableText: {
-    ...typography.body.large,
-    color: colors.primary[500],
-    fontFamily: 'Inter_500Medium',
-  },
-  weekAddRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border.subtle,
-    borderRadius: radius.lg,
-    marginTop: spacing.xs,
-  },
-  weekAddText: {
-    ...typography.body.medium,
-    color: colors.primary[500],
-    fontFamily: 'Inter_500Medium',
   },
   placeholder: {
     paddingVertical: spacing.huge,

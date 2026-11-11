@@ -5,6 +5,7 @@ import type {
   Period,
   ReportDataResponse,
   RevenueByClinicianRow,
+  RevenueClinicianDetail,
 } from '@/types/reports';
 
 export const MOCK_REPORTS_LIST: GetReportsListResponse = [
@@ -90,9 +91,9 @@ const MOCK_INCOME_BY_PERIOD: Record<Period, IncomeStatementRow> = {
   },
 };
 
-// Shape matches views.py:get_revenue_clinician — gross_revenue, clinic_share,
-// provider_share, plus per-provider booking counts. No net_revenue or
-// discount on this report.
+// Shape matches views.py:get_revenue_clinician — gross_revenue, discount,
+// net_revenue, clinic/provider shares (+ their %), per-provider booking counts,
+// and a per-clinician `details` drill-down (the charges behind the figures).
 function revRow(
   period: Period,
   provider_id: number,
@@ -101,18 +102,45 @@ function revRow(
   providerPct: number,
   bookings: [total: number, confirmed: number, cancelled: number, unconfirmed: number],
 ): RevenueByClinicianRow {
+  const mkDetail = (id: number, patient: string, procedure: string, fees: number): RevenueClinicianDetail => {
+    const discount = Math.round(fees * 0.03);
+    const provider_share = Math.round(fees * providerPct);
+    return {
+      id,
+      patient_name: patient,
+      visit_date: `${period}-12`,
+      procedure,
+      fees,
+      discount,
+      net_revenue: fees - discount,
+      provider_share,
+      clinic_share: fees - discount - provider_share,
+    };
+  };
+  const f1 = Math.round(gross * 0.6);
+  const details = [
+    mkDetail(provider_id * 1000 + 1, 'Johny Achkar', 'Composite Filling', f1),
+    mkDetail(provider_id * 1000 + 2, 'Marina Elon', 'Crown', gross - f1),
+  ];
+  const discount = details.reduce((s, d) => s + d.discount, 0);
+  const net_revenue = gross - discount;
   const provider_share = Math.round(gross * providerPct);
   return {
     period,
-    provider_id,
+    provider_id: String(provider_id),
     provider_name,
+    clinic_share_pct: Math.round((1 - providerPct) * 100),
+    provider_share_pct: Math.round(providerPct * 100),
     gross_revenue: gross,
-    clinic_share: gross - provider_share,
+    discount,
+    net_revenue,
+    clinic_share: net_revenue - provider_share,
     provider_share,
     total_appointments: bookings[0],
     confirmed: bookings[1],
     cancelled: bookings[2],
     unconfirmed: bookings[3],
+    details,
   };
 }
 

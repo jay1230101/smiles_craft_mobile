@@ -9,6 +9,11 @@ export type ChatMessage = {
   timestamp: string;
   // Only 'inbound' is ever produced today; the field exists for parity.
   direction: 'inbound' | 'outbound';
+  // 'audio' for a WhatsApp voice note (the `message` is then just the
+  // "🎤 Voice message" placeholder); 'text' or absent for a normal message.
+  message_type?: 'text' | 'audio';
+  // Present on audio messages — used to fetch /chat_audio/<chat_id> for playback.
+  chat_id?: number;
 };
 
 export type ChatThread = {
@@ -37,4 +42,8 @@ export type IncomingChatEvent = {
   clinic_call_number?: string | null;
   timestamp: string;
   message: string;
+  // Carried on the socket payload too, so a live-arriving voice note renders
+  // as a player instead of the "🎤 Voice message" placeholder text.
+  message_type?: 'text' | 'audio';
+  chat_id?: number;
 };

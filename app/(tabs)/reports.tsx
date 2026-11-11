@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
@@ -228,35 +229,100 @@ function IncomeStatementView({ rows }: { rows: IncomeStatementRow[] }) {
 }
 
 function RevenueByClinicianView({ rows }: { rows: RevenueByClinicianRow[] }) {
-  // Group by period so each card shows all providers within that month.
-  // Backend returns `gross_revenue`, `clinic_share`, `provider_share` — no
-  // separate `net_revenue` field on this report. Card total sums gross.
+  // One card per period; each clinician expands to the individual charges that
+  // make up their figures — mirroring the reworked web report (discount, net
+  // revenue, clinic/provider shares + the provider's % and a drill-down), with
+  // a period totals row at the bottom.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const grouped = useMemo(() => groupBy(rows, (r) => r.period), [rows]);
+
+  const toggle = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
   return (
     <View style={styles.cards}>
       {Object.entries(grouped).map(([period, providerRows]) => {
-        const totalGross = providerRows.reduce((sum, r) => sum + r.gross_revenue, 0);
+        const totals = {
+          gross: sumBy(providerRows, (r) => r.gross_revenue),
+          discount: sumBy(providerRows, (r) => r.discount),
+          net: sumBy(providerRows, (r) => r.net_revenue),
+          clinic: sumBy(providerRows, (r) => r.clinic_share),
+          provider: sumBy(providerRows, (r) => r.provider_share),
+        };
         return (
           <View key={period} style={styles.card}>
             <View style={styles.cardHeadRow}>
               <Text style={styles.cardPeriod}>{formatPeriodLabel(period)}</Text>
-              <Text style={styles.cardTotal}>{formatMoney(totalGross)}</Text>
+              <Text style={styles.cardTotal}>{formatMoney(totals.net)}</Text>
             </View>
-            {providerRows.map((r) => (
-              <View key={`${period}-${r.provider_id}`} style={styles.providerRow}>
-                {/* Some User.name rows carry the "Dr" title and some don't, so
-                    the report returns a mix ("Dr Mireille El rahi" next to
-                    "Nelly Gemayel"). Route it through the shared helper so the
-                    title is never missing — it's a no-op when one is present. */}
-                <Text style={styles.providerName} numberOfLines={1}>
-                  {formatDoctorName(r.provider_name) || '—'}
-                </Text>
-                <View style={styles.providerAmountRow}>
-                  <Text style={styles.providerShare}>{formatMoney(r.provider_share)} doctor</Text>
-                  <Text style={styles.providerClinic}>{formatMoney(r.clinic_share)} clinic</Text>
+
+            {providerRows.map((r) => {
+              const key = `${period}-${r.provider_id}`;
+              const isOpen = expanded.has(key);
+              const hasDetails = r.details.length > 0;
+              return (
+                <View key={key} style={styles.providerRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
+                    onPress={() => hasDetails && toggle(key)}
+                    style={styles.providerHead}>
+                    {/* Some User.name rows carry the "Dr" title and some don't;
+                        the shared helper fills it in (no-op when present). The
+                        % is the clinician's provider-share rate. */}
+                    <Text style={styles.providerName} numberOfLines={1}>
+                      {formatDoctorName(r.provider_name) || '—'}
+                      {r.provider_share_pct ? ` (${r.provider_share_pct}%)` : ''}
+                    </Text>
+                    <Text style={styles.providerNet}>{formatMoney(r.net_revenue)}</Text>
+                    {hasDetails ? (
+                      <Ionicons
+                        name={isOpen ? 'chevron-up' : 'chevron-down'}
+                        size={ms(16)}
+                        color={SUBTITLE_COLOR}
+                      />
+                    ) : null}
+                  </Pressable>
+
+                  <Text style={styles.providerFigures}>
+                    Gross {formatMoney(r.gross_revenue)} · Disc {formatMoney(r.discount)} · Clinic{' '}
+                    {formatMoney(r.clinic_share)} · Doctor {formatMoney(r.provider_share)}
+                  </Text>
+
+                  {isOpen
+                    ? r.details.map((d) => (
+                        <View key={d.id} style={styles.detailRow}>
+                          <Text style={styles.detailTitle} numberOfLines={1}>
+                            {formatShortDate(d.visit_date)} · {d.patient_name || '—'}
+                          </Text>
+                          <Text style={styles.detailProc} numberOfLines={1}>
+                            {d.procedure}
+                          </Text>
+                          <Text style={styles.detailFigures}>
+                            Fees {formatMoney(d.fees)} · Disc {formatMoney(d.discount)} · Net{' '}
+                            {formatMoney(d.net_revenue)} · Clinic {formatMoney(d.clinic_share)} · Dr{' '}
+                            {formatMoney(d.provider_share)}
+                          </Text>
+                        </View>
+                      ))
+                    : null}
                 </View>
-              </View>
-            ))}
+              );
+            })}
+
+            <View style={styles.totalsRow}>
+              <Text style={styles.totalsLabel}>Totals</Text>
+              <Text style={styles.totalsFigures}>
+                Gross {formatMoney(totals.gross)} · Disc {formatMoney(totals.discount)} · Net{' '}
+                {formatMoney(totals.net)} · Clinic {formatMoney(totals.clinic)} · Doctor{' '}
+                {formatMoney(totals.provider)}
+              </Text>
+            </View>
           </View>
         );
       })}
@@ -271,6 +337,17 @@ function Row({ label, value, emphasis = false }: { label: string; value: string;
       <Text style={[styles.rowValue, emphasis && styles.rowValueEm]}>{value}</Text>
     </View>
   );
+}
+
+function sumBy<T>(items: T[], f: (t: T) => number): number {
+  return items.reduce((acc, x) => acc + f(x), 0);
+}
+
+function formatShortDate(iso: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 function formatMoney(n: number): string {
@@ -469,21 +546,64 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border.subtle,
     gap: spacing.xs,
   },
+  providerHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   providerName: {
     ...typography.label.large,
     fontFamily: 'Inter_600SemiBold',
     color: HEADING_COLOR,
+    flex: 1,
   },
-  providerAmountRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  providerNet: {
+    ...typography.label.large,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.primary[500],
+    marginLeft: 'auto',
   },
-  providerShare: {
+  providerFigures: {
+    ...typography.body.small,
+    fontSize: ms(11),
+    color: SUBTITLE_COLOR,
+  },
+  detailRow: {
+    marginTop: spacing.xs,
+    paddingLeft: spacing.md,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.border.subtle,
+    gap: 1,
+  },
+  detailTitle: {
+    ...typography.body.small,
+    fontFamily: 'Inter_600SemiBold',
+    color: HEADING_COLOR,
+  },
+  detailProc: {
     ...typography.body.small,
     color: SUBTITLE_COLOR,
   },
-  providerClinic: {
+  detailFigures: {
     ...typography.body.small,
+    fontSize: ms(10),
+    color: SUBTITLE_COLOR,
+  },
+  totalsRow: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border.default,
+    gap: 2,
+  },
+  totalsLabel: {
+    ...typography.label.large,
+    fontFamily: 'Inter_600SemiBold',
+    color: HEADING_COLOR,
+  },
+  totalsFigures: {
+    ...typography.body.small,
+    fontSize: ms(11),
     color: SUBTITLE_COLOR,
   },
 });

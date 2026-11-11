@@ -37,21 +37,42 @@ export type IncomeStatementRow = {
   net_profit: number;
 };
 
-// Field names must match views.py:get_revenue_clinician exactly:
-// gross_revenue, clinic_share, provider_share (NO `_amount` suffix, NO
-// `net_revenue`). Also includes booking counts from the merged
-// appointment query.
+// One drilled-down charge under a clinician for a period — the expandable
+// detail rows the web report shows when a clinician is clicked.
+export type RevenueClinicianDetail = {
+  id: number;
+  patient_name: string;
+  visit_date: string; // ISO date from the backend
+  procedure: string;
+  fees: number;
+  discount: number;
+  net_revenue: number;
+  clinic_share: number;
+  provider_share: number;
+};
+
+// Field names must match views.py:get_revenue_clinician exactly. The report was
+// reworked on the web: it now also carries discount, net_revenue, the clinic /
+// provider share percentages, and a per-clinician `details` drill-down.
 export type RevenueByClinicianRow = {
   period: Period;
-  provider_id: number;
+  // provider_id is a STRING server-side and "" for charges with no
+  // appointment/user — keep it a string so appointment-less charges don't all
+  // collapse onto one key.
+  provider_id: string;
   provider_name: string;
+  clinic_share_pct: number;
+  provider_share_pct: number;
   gross_revenue: number;
+  discount: number;
+  net_revenue: number;
   clinic_share: number;
   provider_share: number;
   total_appointments: number;
   confirmed: number;
   cancelled: number;
   unconfirmed: number;
+  details: RevenueClinicianDetail[];
 };
 
 export type CancellationRow = {

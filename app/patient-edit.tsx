@@ -11,7 +11,6 @@ import { DateField } from '@/components/date-field';
 import { Screen } from '@/components/screen';
 import { Select, type SelectOption } from '@/components/select';
 import { TextInput } from '@/components/text-input';
-import { useDoctors } from '@/hooks/use-doctors';
 import { useGenders } from '@/hooks/use-genders';
 import { useUpdatePatient } from '@/hooks/use-update-patient';
 import {
@@ -20,7 +19,6 @@ import {
   stripDialCode,
   type Country,
 } from '@/lib/countries';
-import { formatDoctorName } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
 import { dobToBackend, patientSchema, type PatientFormValues } from '@/lib/schemas';
 import { useEditPatientStore } from '@/store/edit-patient';
@@ -55,7 +53,6 @@ function EditForm({
   router: ReturnType<typeof useRouter>;
   clearPatient: () => void;
 }) {
-  const { data: doctors } = useDoctors();
   const { data: genders } = useGenders();
   const updatePatient = useUpdatePatient();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -74,7 +71,6 @@ function EditForm({
       dob: backendDobToForm(patient.dob),
       phone: stripDialCode(patient.phone ?? '', initialCountry),
       gender: patient.gender ?? '',
-      doctor: patient.doctor_id ?? 0,
       allergy: patient.allergy ?? '',
     }),
     [patient, initialCountry],
@@ -89,15 +85,6 @@ function EditForm({
   useEffect(() => {
     reset(initialDefaults);
   }, [initialDefaults, reset]);
-
-  const doctorOptions: SelectOption<number>[] = useMemo(
-    () =>
-      (doctors ?? []).map((d) => ({
-        value: d.id,
-        label: formatDoctorName([d.name, d.family].filter(Boolean).join(' ').trim()) || 'Doctor',
-      })),
-    [doctors],
-  );
 
   const genderOptions: SelectOption<string>[] = useMemo(
     () => (genders ?? []).map((g) => ({ value: g.gen, label: g.gen })),
@@ -128,7 +115,6 @@ function EditForm({
       dob: values.dob?.trim() ? dobToBackend(values.dob.trim()) : undefined,
       phone: `${country.dial}${localPhone}`,
       gender: values.gender || undefined,
-      doctor: values.doctor,
       allergy: values.allergy?.trim() || undefined,
     };
 
@@ -268,21 +254,6 @@ function EditForm({
               error={fieldState.error?.message}
               multiline
               numberOfLines={2}
-            />
-          )}
-        />
-
-        <Controller
-          control={control}
-          name="doctor"
-          render={({ field, fieldState }) => (
-            <Select<number>
-              label="Clinician"
-              placeholder=""
-              value={field.value || null}
-              options={doctorOptions}
-              onChange={(v) => field.onChange(v)}
-              error={fieldState.error?.message}
             />
           )}
         />

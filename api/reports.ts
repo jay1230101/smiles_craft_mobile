@@ -37,15 +37,34 @@ function normalizeReportData(payload: ReportDataResponse): ReportDataResponse {
       report: 'revenue_clinician',
       data: payload.data.map((row: any) => ({
         period: String(row.period),
-        provider_id: toNumber(row.provider_id),
+        // Keep provider_id a string ("" for charges with no appointment/user)
+        // so those rows don't all collide on one numeric key.
+        provider_id: String(row.provider_id ?? ''),
         provider_name: row.provider_name ?? '',
+        clinic_share_pct: toNumber(row.clinic_share_pct),
+        provider_share_pct: toNumber(row.provider_share_pct),
         gross_revenue: toNumber(row.gross_revenue),
+        discount: toNumber(row.discount),
+        net_revenue: toNumber(row.net_revenue),
         clinic_share: toNumber(row.clinic_share),
         provider_share: toNumber(row.provider_share),
         total_appointments: toNumber(row.total_appointments),
         confirmed: toNumber(row.confirmed),
         cancelled: toNumber(row.cancelled),
         unconfirmed: toNumber(row.unconfirmed),
+        details: Array.isArray(row.details)
+          ? row.details.map((d: any) => ({
+              id: toNumber(d.id),
+              patient_name: d.patient_name ?? '',
+              visit_date: String(d.visit_date ?? ''),
+              procedure: d.procedure ?? '',
+              fees: toNumber(d.fees),
+              discount: toNumber(d.discount),
+              net_revenue: toNumber(d.net_revenue),
+              clinic_share: toNumber(d.clinic_share),
+              provider_share: toNumber(d.provider_share),
+            }))
+          : [],
       })),
     };
   }

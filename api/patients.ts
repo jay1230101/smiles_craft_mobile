@@ -62,11 +62,9 @@ type GetPatientsWire = {
 
 // PatientRegistrationInfo.doctor_id is a String column (models.py:255), so
 // /registeredPatients returns it as "64" rather than 64 even though our type
-// declares a number. The edit form matches that value against the clinician
-// options, whose values are the numeric User ids — a string never matches, so
-// the Clinician field rendered blank on every patient. Coerce here (same
-// boundary fix as resourceId in api/appointments.ts) and leave it absent when
-// the patient genuinely has no clinician, so the form keeps its own 0 default.
+// declares a number. Coerce it here (same boundary fix as resourceId in
+// api/appointments.ts) and leave it absent when the patient has no clinician.
+// (Registration no longer captures a clinician; doctor_id is kept as data only.)
 type PatientListItemWire = Omit<PatientListItem, 'doctor_id'> & {
   doctor_id?: number | string | null;
 };
@@ -97,7 +95,6 @@ export async function updatePatientRequest(
     gender: payload.gender ?? '',
     email: payload.email ?? '',
     allergy: payload.allergy ?? '',
-    doctor: payload.doctor,
     force_create: true,
   };
   const { data } = await apiClient.post<UpdatePatientResponse>(

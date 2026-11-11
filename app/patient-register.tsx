@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -11,14 +11,11 @@ import { DateField } from '@/components/date-field';
 import { Screen } from '@/components/screen';
 import { Select, type SelectOption } from '@/components/select';
 import { TextInput } from '@/components/text-input';
-import { useDoctors } from '@/hooks/use-doctors';
 import { useGenders } from '@/hooks/use-genders';
 import { useRegisterPatient } from '@/hooks/use-register-patient';
 import { DEFAULT_COUNTRY, type Country } from '@/lib/countries';
-import { formatDoctorName } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
 import { dobToBackend, patientSchema, type PatientFormValues } from '@/lib/schemas';
-import { useAuthStore } from '@/store/auth';
 import { colors, spacing, typography } from '@/theme';
 import type { RegisterPatientRequest, RegisterPatientResponse } from '@/types/patients';
 
@@ -31,8 +28,6 @@ type FormValues = PatientFormValues;
 
 export default function PatientRegisterScreen() {
   const router = useRouter();
-  const user = useAuthStore((s) => s.user);
-  const { data: doctors, isLoading: doctorsLoading, isError: doctorsError } = useDoctors();
   const { data: genders, isLoading: gendersLoading, isError: gendersError } = useGenders();
   const registerPatient = useRegisterPatient();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -48,9 +43,6 @@ export default function PatientRegisterScreen() {
     existing: string;
   } | null>(null);
 
-  const isNonOwnerDoctor = user?.role === 'DOCTOR' && !user.is_owner;
-  const lockedDoctorId = isNonOwnerDoctor ? user?.user_id ?? null : null;
-
   const defaultValues = useMemo<FormValues>(
     () => ({
       name: '',
@@ -58,37 +50,16 @@ export default function PatientRegisterScreen() {
       dob: '',
       phone: '',
       gender: '',
-      doctor: lockedDoctorId ?? 0,
       allergy: '',
     }),
-    [lockedDoctorId],
+    [],
   );
 
-  const { control, handleSubmit, reset, setValue, formState } = useForm<FormValues>({
+  const { control, handleSubmit, reset, formState } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues,
     mode: 'onTouched',
   });
-
-  // Single-doctor clinic: skip the Select entirely and lock the field to
-  // the only available doctor. We still need the form value populated so
-  // submit() ships the correct doctor id — auto-set it the moment the
-  // doctor list finishes loading.
-  const onlyDoctor = !doctorsLoading && (doctors?.length ?? 0) === 1 ? doctors![0] : null;
-  useEffect(() => {
-    if (onlyDoctor && !lockedDoctorId) {
-      setValue('doctor', onlyDoctor.id, { shouldValidate: true });
-    }
-  }, [onlyDoctor, lockedDoctorId, setValue]);
-
-  const doctorOptions: SelectOption<number>[] = useMemo(
-    () =>
-      (doctors ?? []).map((d) => ({
-        value: d.id,
-        label: formatDoctorName([d.name, d.family].filter(Boolean).join(' ').trim()) || 'Doctor',
-      })),
-    [doctors],
-  );
 
   const genderOptions: SelectOption<string>[] = useMemo(
     () => (genders ?? []).map((g) => ({ value: g.gen, label: g.gen })),
@@ -113,7 +84,6 @@ export default function PatientRegisterScreen() {
       dob: values.dob?.trim() ? dobToBackend(values.dob.trim()) : undefined,
       phone: `${country.dial}${localPhone}`,
       gender: values.gender || undefined,
-      doctor: values.doctor,
       allergy: values.allergy?.trim() || undefined,
       ...(force ? { force_create: true } : {}),
     };
@@ -286,29 +256,6 @@ export default function PatientRegisterScreen() {
             />
           )}
         />
-
-        {isNonOwnerDoctor || onlyDoctor ? null : (
-          <Controller
-            control={control}
-            name="doctor"
-            render={({ field, fieldState }) => (
-              <Select<number>
-                label="Clinician"
-                placeholder=""
-                value={field.value || null}
-                options={doctorOptions}
-                onChange={(v) => field.onChange(v)}
-                error={fieldState.error?.message}
-                loading={doctorsLoading}
-                emptyMessage={
-                  doctorsError
-                    ? 'Could not load clinicians. Please retry.'
-                    : 'No clinicians in this clinic'
-                }
-              />
-            )}
-          />
-        )}
       </View>
 
       {serverError ? <Text style={styles.serverError}>{serverError}</Text> : null}

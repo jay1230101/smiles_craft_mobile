@@ -5,6 +5,7 @@ import type {
   BillEncounter,
   BillPatient,
   BillReceiptData,
+  BillReceiptLine,
   GetBillDetailResponse,
   GetCurrentBillsResponse,
   GetPatientBillingResponse,
@@ -26,6 +27,7 @@ function normalizeBillDetail(data: GetBillDetailResponse): GetBillDetailResponse
           fees: toNumber(e.fees),
           discount: toNumber(e.discount),
           netPrice: toNumber(e.netPrice),
+          quantity: toNumber(e.quantity) || 1,
           previousPayment: toNumber(e.previousPayment),
           remainingBalance: toNumber(e.remainingBalance),
         }))
@@ -36,6 +38,7 @@ function normalizeBillDetail(data: GetBillDetailResponse): GetBillDetailResponse
           totalBill: toNumber(data.totals.totalBill),
           totalPreviousPayment: toNumber(data.totals.totalPreviousPayment),
           totalRemainingBalance: toNumber(data.totals.totalRemainingBalance),
+          availableCredit: toNumber(data.totals.availableCredit),
         }
       : data?.totals,
   };
@@ -139,6 +142,9 @@ type TreatmentPlanPayload = {
   billID: number[];
   doctor: string;
   amountPaid: number;
+  // Cash / card. The backend reads `paymentMethod` on the payment path and
+  // stores it with the collection (collapsing anything non-card to cash).
+  paymentMethod: string;
   disposition: string[];
   patient_id: number;
   deliveryOptions: {
@@ -163,6 +169,7 @@ export async function recordPaymentRequest(
     billID: input.billID,
     doctor: input.doctorName,
     amountPaid: input.amountPaid,
+    paymentMethod: input.method ?? 'cash',
     // Web sends one DISCHARGED string per encounter; backend zips them
     // 1:1 to the bills being paid (views.py:3709-3711).
     disposition: input.billID.map(() => 'discharged'),
@@ -223,25 +230,38 @@ function computeRemainingAfter(input: RecordPaymentInput): number {
 }
 
 function buildReceipt(input: RecordPaymentInput): BillReceiptData {
-  // Each line item shows that procedure's OWN outstanding charge, not a
-  // waterfall slice of the paid amount. The old code allocated the payment
-  // procedure-by-procedure, so a payment that fit inside the first bill's
-  // balance dumped the whole amount onto line 1 and showed 0 for the rest.
-  const totalOwed = input.paidEncounters.reduce((sum, enc) => sum + enc.remainingBalance, 0);
-  const lineItems: BillReceiptData['lineItems'] = input.paidEncounters.map((enc) => ({
-    procedure: enc.procedure,
-    toothNumber: enc.toothNumber || undefined,
-    amount: enc.remainingBalance,
+  // Each line carries that charge's own figures (no payment waterfall): the
+  // same per-charge columns the web receipt prints — price, qty, discount, net
+  // price, previous payment and this charge's outstanding balance.
+  const enc = input.paidEncounters;
+  const totalOwed = enc.reduce((sum, e) => sum + e.remainingBalance, 0);
+  const lineItems: BillReceiptLine[] = enc.map((e) => ({
+    procedure: e.procedure,
+    toothNumber: e.toothNumber || undefined,
+    doctor: e.doctor || undefined,
+    visitDate: e.date || undefined,
+    fees: e.fees,
+    quantity: e.quantity || 1,
+    discount: e.discount,
+    netPrice: e.netPrice,
+    previousPayment: e.previousPayment,
+    balance: e.remainingBalance,
   }));
 
   return {
     // Receipt number convention matches what the web prints (the latest
     // billSequenceNumber of the bills being paid). Fall back to a synthetic
     // RCT-<timestamp> if no encounter carries a number.
-    receiptNumber: pickReceiptNumber(input.paidEncounters),
+    receiptNumber: pickReceiptNumber(enc),
     date: new Date().toISOString(),
     patient: input.patient,
+    doctor: input.doctorName || undefined,
+    paymentMethod: input.method ?? 'cash',
     lineItems,
+    total: enc.reduce((sum, e) => sum + e.netPrice, 0),
+    totalDiscount: enc.reduce((sum, e) => sum + e.discount, 0),
+    totalPreviousPayment: enc.reduce((sum, e) => sum + e.previousPayment, 0),
+    availableCredit: input.availableCredit ?? 0,
     // Cap the shown paid figure at the total owed (an overpayment is not
     // credited beyond the balance), matching the previous behaviour.
     amountPaid: Math.min(input.amountPaid, totalOwed),

@@ -19,7 +19,6 @@ export function useUpdatePatient() {
           phone: payload.phone,
           gender: payload.gender,
           allergy: payload.allergy,
-          doctor_id: payload.doctor,
         });
         if (!updated) {
           return { status: 'error', message: 'Patient not found.' };

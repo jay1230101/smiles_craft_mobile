@@ -21,6 +21,7 @@ module.exports = {
     plugins: [
       ...(baseConfig.expo.plugins ?? []),
       '@react-native-community/datetimepicker',
+      'expo-audio',
     ],
     extra: {
       ...baseConfig.expo.extra,

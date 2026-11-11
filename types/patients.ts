@@ -11,7 +11,6 @@ export type UpdatePatientRequest = {
   phone: string;
   gender?: string;
   allergy?: string;
-  doctor: number;
 };
 
 export type UpdatePatientResponse =
@@ -49,7 +48,6 @@ export type RegisterPatientRequest = {
   phone: string;
   gender?: string;
   allergy?: string;
-  doctor: number;
   force_create?: boolean;
 };
 

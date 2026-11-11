@@ -10,6 +10,7 @@ import { useRecordPayment } from '@/hooks/use-record-payment';
 import { ms, s } from '@/lib/responsive';
 import { useActiveBillStore } from '@/store/active-bill';
 import { colors, spacing, typography } from '@/theme';
+import type { PaymentMethod } from '@/types/billing';
 
 const HEADING_COLOR = '#1A202C';
 const SUBTITLE_COLOR = '#64748B';
@@ -25,6 +26,7 @@ export default function RecordPaymentScreen() {
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [amountText, setAmountText] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('cash');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const encounters = data?.encounters ?? [];
@@ -94,6 +96,8 @@ export default function RecordPaymentScreen() {
         patient_id: patientId,
         billID: selectedIds,
         amountPaid: amountValue,
+        method,
+        availableCredit: data.totals?.availableCredit ?? 0,
         doctorName,
         patient: data.patient,
         paidEncounters,
@@ -184,6 +188,30 @@ export default function RecordPaymentScreen() {
           <Text style={styles.amountHelper}>
             Selected total: {formatMoney(selectedRemaining)}
           </Text>
+
+          <Text style={styles.sectionHeading}>Payment Method</Text>
+          <View style={styles.methodRow}>
+            {(['cash', 'card'] as const).map((m) => {
+              const active = method === m;
+              return (
+                <Pressable
+                  key={m}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setMethod(m)}
+                  style={[styles.methodBtn, active && styles.methodBtnActive]}>
+                  <Ionicons
+                    name={m === 'cash' ? 'cash-outline' : 'card-outline'}
+                    size={ms(16)}
+                    color={active ? '#FFFFFF' : SUBTITLE_COLOR}
+                  />
+                  <Text style={[styles.methodLabel, active && styles.methodLabelActive]}>
+                    {m === 'cash' ? 'Cash' : 'Card'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
           {errorMessage ? <Text style={styles.errorInline}>{errorMessage}</Text> : null}
 
@@ -332,6 +360,34 @@ const styles = StyleSheet.create({
   amountHelper: {
     ...typography.body.small,
     color: SUBTITLE_COLOR,
+  },
+  methodRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  methodBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    height: s(48),
+    borderRadius: s(12),
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.background.base,
+  },
+  methodBtnActive: {
+    backgroundColor: colors.primary[500],
+    borderColor: colors.primary[500],
+  },
+  methodLabel: {
+    ...typography.label.large,
+    fontFamily: 'Inter_600SemiBold',
+    color: SUBTITLE_COLOR,
+  },
+  methodLabelActive: {
+    color: '#FFFFFF',
   },
   errorInline: {
     ...typography.body.medium,

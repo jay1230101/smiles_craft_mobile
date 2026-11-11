@@ -194,7 +194,13 @@ function updateEventWhatsApp(
 function prependChatMessage(queryClient: QueryClient, evt: IncomingChatEvent) {
   queryClient.setQueryData<ChatThread[]>(['chats'], (old) => {
     if (!Array.isArray(old)) return old;
-    const msg = { message: evt.message, timestamp: evt.timestamp, direction: 'inbound' as const };
+    const msg = {
+      message: evt.message,
+      timestamp: evt.timestamp,
+      direction: 'inbound' as const,
+      message_type: evt.message_type,
+      chat_id: evt.chat_id,
+    };
     const idx = old.findIndex((t) => t.patient_phone === evt.patient_phone);
     if (idx === -1) {
       const thread: ChatThread = {

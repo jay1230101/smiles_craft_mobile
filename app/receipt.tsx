@@ -85,21 +85,67 @@ export default function ReceiptScreen() {
           <Text style={styles.metaLabel}>Patient</Text>
           <Text style={styles.metaValue}>{patientFullName || 'Patient'}</Text>
         </View>
+        {receipt.doctor ? (
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Doctor</Text>
+            <Text style={styles.metaValue}>{receipt.doctor}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.divider} />
 
         <Text style={styles.lineItemsTitle}>Line Items</Text>
         {receipt.lineItems.map((item, idx) => (
-          <View key={`${item.procedure}-${idx}`} style={styles.lineItem}>
-            <View style={styles.lineItemText}>
-              <Text style={styles.lineItemName}>{item.procedure}</Text>
-              {item.toothNumber ? (
-                <Text style={styles.lineItemMeta}>{item.toothNumber}</Text>
-              ) : null}
+          <View key={`${item.procedure}-${idx}`} style={styles.lineItemBlock}>
+            <View style={styles.lineItem}>
+              <View style={styles.lineItemText}>
+                <Text style={styles.lineItemName}>
+                  {item.procedure}
+                  {item.toothNumber ? ` (${item.toothNumber})` : ''}
+                </Text>
+                {item.doctor || item.visitDate ? (
+                  <Text style={styles.lineItemMeta}>
+                    {[item.doctor, item.visitDate].filter(Boolean).join(' · ')}
+                  </Text>
+                ) : null}
+              </View>
+              <Text style={styles.lineItemAmount}>{formatMoney(item.netPrice, receipt.currency)}</Text>
             </View>
-            <Text style={styles.lineItemAmount}>{formatMoney(item.amount, receipt.currency)}</Text>
+            <Text style={styles.lineItemFigures}>
+              Price {formatMoney(item.fees, receipt.currency)} · Qty {item.quantity} · Disc{' '}
+              {formatMoney(item.discount, receipt.currency)} · Prev{' '}
+              {formatMoney(item.previousPayment, receipt.currency)} · Bal{' '}
+              {formatMoney(item.balance, receipt.currency)}
+            </Text>
           </View>
         ))}
+
+        <View style={styles.divider} />
+
+        <View style={styles.metaRow}>
+          <Text style={styles.metaLabel}>Total</Text>
+          <Text style={styles.metaValue}>{formatMoney(receipt.total, receipt.currency)}</Text>
+        </View>
+        <View style={styles.metaRow}>
+          <Text style={styles.metaLabel}>Discount</Text>
+          <Text style={styles.metaValue}>{formatMoney(receipt.totalDiscount, receipt.currency)}</Text>
+        </View>
+        <View style={styles.metaRow}>
+          <Text style={styles.metaLabel}>Previous Payments</Text>
+          <Text style={styles.metaValue}>
+            {formatMoney(receipt.totalPreviousPayment, receipt.currency)}
+          </Text>
+        </View>
+        {receipt.availableCredit > 0 ? (
+          <View style={styles.metaRow}>
+            <Text style={styles.metaLabel}>Available Credit</Text>
+            <Text style={styles.metaValue}>{formatMoney(receipt.availableCredit, receipt.currency)}</Text>
+          </View>
+        ) : null}
+        <View style={styles.metaRow}>
+          <Text style={styles.metaLabel}>Payment Method</Text>
+          <Text style={styles.metaValue}>{formatMethod(receipt.paymentMethod)}</Text>
+        </View>
 
         <View style={styles.divider} />
 
@@ -145,6 +191,10 @@ function formatMoney(n: number, currency: string): string {
   return `${symbol}${(Math.round(n * 100) / 100).toFixed(2)}`;
 }
 
+function formatMethod(method?: string): string {
+  return method === 'card' ? 'Card' : 'Cash';
+}
+
 function formatDate(iso: string): string {
   try {
     const d = new Date(iso);
@@ -159,6 +209,7 @@ function formatDate(iso: string): string {
 // dependency-free so it prints cleanly across iOS and Android print
 // pipelines without needing custom fonts.
 function renderReceiptHtml(receipt: BillReceiptData, clinicName: string): string {
+  const c = receipt.currency;
   const clinic = escapeHtml(clinicName || 'Smiles Craft');
   const patientName = `${receipt.patient.name} ${receipt.patient.family}`.trim() || 'Patient';
   const rows = receipt.lineItems
@@ -166,10 +217,21 @@ function renderReceiptHtml(receipt: BillReceiptData, clinicName: string): string
       (it) => `
       <tr>
         <td>${escapeHtml(it.procedure)}${it.toothNumber ? ` <span class="muted">(${escapeHtml(it.toothNumber)})</span>` : ''}</td>
-        <td class="amount">${formatMoney(it.amount, receipt.currency)}</td>
+        <td>${escapeHtml(it.doctor || '—')}</td>
+        <td>${escapeHtml(it.visitDate || '—')}</td>
+        <td class="amount">${formatMoney(it.fees, c)}</td>
+        <td class="amount">${it.quantity}</td>
+        <td class="amount">${formatMoney(it.discount, c)}</td>
+        <td class="amount">${formatMoney(it.netPrice, c)}</td>
+        <td class="amount">${formatMoney(it.previousPayment, c)}</td>
+        <td class="amount">${formatMoney(it.balance, c)}</td>
       </tr>`,
     )
     .join('');
+  const creditRow =
+    receipt.availableCredit > 0
+      ? `<tr><td>Available credit</td><td class="amount">${formatMoney(receipt.availableCredit, c)}</td></tr>`
+      : '';
   return `
     <!DOCTYPE html>
     <html>
@@ -177,20 +239,22 @@ function renderReceiptHtml(receipt: BillReceiptData, clinicName: string): string
         <meta charset="utf-8" />
         <title>Receipt ${escapeHtml(receipt.receiptNumber)}</title>
         <style>
-          body { font-family: -apple-system, Helvetica, Arial, sans-serif; color: #1A202C; padding: 32px; }
+          body { font-family: -apple-system, Helvetica, Arial, sans-serif; color: #1A202C; padding: 28px; }
           h1 { font-size: 22px; margin: 0; }
-          h2 { font-size: 14px; margin: 4px 0 24px; color: #64748B; font-weight: normal; }
-          .meta { margin: 4px 0; font-size: 13px; }
-          .meta strong { display: inline-block; min-width: 110px; color: #64748B; font-weight: 500; }
+          h2 { font-size: 14px; margin: 4px 0 20px; color: #64748B; font-weight: normal; }
+          .meta { margin: 3px 0; font-size: 13px; }
+          .meta strong { display: inline-block; min-width: 120px; color: #64748B; font-weight: 500; }
           .divider { border-top: 1px solid #E2E8F0; margin: 16px 0; }
-          table { width: 100%; border-collapse: collapse; font-size: 13px; }
-          th, td { text-align: left; padding: 8px 0; border-bottom: 1px solid #E2E8F0; }
+          table { width: 100%; border-collapse: collapse; font-size: 12px; }
+          th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid #E2E8F0; }
           th { color: #64748B; font-weight: 500; }
-          .amount { text-align: right; }
-          .muted { color: #64748B; font-size: 12px; }
-          .total { font-size: 18px; font-weight: bold; }
+          .amount { text-align: right; white-space: nowrap; }
+          .muted { color: #64748B; font-size: 11px; }
+          .summary { width: 62%; margin-left: auto; margin-top: 12px; }
+          .summary td { border-bottom: none; padding: 4px 6px; }
+          .total { font-size: 16px; font-weight: bold; }
           .total-label { color: #014CA9; }
-          .footer { text-align: center; margin-top: 32px; color: #94A3B8; font-size: 11px; }
+          .footer { text-align: center; margin-top: 28px; color: #94A3B8; font-size: 11px; }
         </style>
       </head>
       <body>
@@ -200,6 +264,8 @@ function renderReceiptHtml(receipt: BillReceiptData, clinicName: string): string
         <div class="meta"><strong>Receipt #</strong> ${escapeHtml(receipt.receiptNumber)}</div>
         <div class="meta"><strong>Date</strong> ${escapeHtml(formatDate(receipt.date))}</div>
         <div class="meta"><strong>Patient</strong> ${escapeHtml(patientName)}</div>
+        ${receipt.doctor ? `<div class="meta"><strong>Doctor</strong> ${escapeHtml(receipt.doctor)}</div>` : ''}
+        <div class="meta"><strong>Payment method</strong> ${formatMethod(receipt.paymentMethod)}</div>
 
         <div class="divider"></div>
 
@@ -207,22 +273,28 @@ function renderReceiptHtml(receipt: BillReceiptData, clinicName: string): string
           <thead>
             <tr>
               <th>Procedure</th>
-              <th class="amount">Amount</th>
+              <th>Doctor</th>
+              <th>Visit</th>
+              <th class="amount">Price</th>
+              <th class="amount">Qty</th>
+              <th class="amount">Disc</th>
+              <th class="amount">Net</th>
+              <th class="amount">Prev</th>
+              <th class="amount">Balance</th>
             </tr>
           </thead>
           <tbody>
             ${rows}
           </tbody>
-          <tfoot>
-            <tr>
-              <td class="total total-label">Amount Paid</td>
-              <td class="amount total">${formatMoney(receipt.amountPaid, receipt.currency)}</td>
-            </tr>
-            <tr>
-              <td>Remaining Balance</td>
-              <td class="amount">${formatMoney(receipt.remainingBalance, receipt.currency)}</td>
-            </tr>
-          </tfoot>
+        </table>
+
+        <table class="summary">
+          <tr><td>Total</td><td class="amount">${formatMoney(receipt.total, c)}</td></tr>
+          <tr><td>Discount</td><td class="amount">${formatMoney(receipt.totalDiscount, c)}</td></tr>
+          <tr><td>Previous payments</td><td class="amount">${formatMoney(receipt.totalPreviousPayment, c)}</td></tr>
+          ${creditRow}
+          <tr><td class="total total-label">Amount paid</td><td class="amount total">${formatMoney(receipt.amountPaid, c)}</td></tr>
+          <tr><td>Remaining balance</td><td class="amount">${formatMoney(receipt.remainingBalance, c)}</td></tr>
         </table>
 
         <div class="footer">Thank you — ${clinic}</div>
@@ -311,12 +383,20 @@ const styles = StyleSheet.create({
     color: HEADING_COLOR,
     marginBottom: spacing.xs,
   },
+  lineItemBlock: {
+    paddingVertical: spacing.xs,
+    gap: 2,
+  },
   lineItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingVertical: spacing.xs,
     gap: spacing.md,
+  },
+  lineItemFigures: {
+    ...typography.body.small,
+    fontSize: ms(11),
+    color: SUBTITLE_COLOR,
   },
   lineItemText: {
     flex: 1,

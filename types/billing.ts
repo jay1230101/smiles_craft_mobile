@@ -47,6 +47,8 @@ export type BillEncounter = {
   fees: number;
   discount: number;
   netPrice: number;
+  // Units billed (defaults to 1). Shown as the receipt's Qty column.
+  quantity?: number;
   previousPayment: number;
   remainingBalance: number;
   doctor: string;
@@ -60,6 +62,9 @@ export type BillTotals = {
   totalBill: number;
   totalPreviousPayment: number;
   totalRemainingBalance: number;
+  // Patient's unused credit (overpayment carried forward). The backend includes
+  // it in /bill totals so the receipt can show it, matching the web summary.
+  availableCredit?: number;
   latestBillNumber: string | null;
   latestBillDate: string | null;
 };
@@ -101,6 +106,8 @@ export type RecordPaymentInput = {
   billID: number[];
   amountPaid: number;
   method?: PaymentMethod;
+  // Patient's available credit at collection time, shown on the receipt.
+  availableCredit?: number;
   // Receipt-building context. Mobile POSTs to /treatment-plan (matching
   // what the web's BillDetails.jsx already does), and that endpoint only
   // returns { status, message } — it does NOT echo a receipt object. So
@@ -119,15 +126,36 @@ export type RecordPaymentResponse = {
   receipt?: BillReceiptData;
 };
 
+// One printed line on the receipt — mirrors the web receipt's per-charge
+// columns (Procedure · Doctor · Visit date · Price · Qty · Discount · Net
+// price · Previous payment · Balance).
+export type BillReceiptLine = {
+  procedure: string;
+  toothNumber?: string;
+  doctor?: string;
+  visitDate?: string;
+  fees: number;
+  quantity: number;
+  discount: number;
+  netPrice: number;
+  previousPayment: number;
+  balance: number;
+};
+
 export type BillReceiptData = {
   receiptNumber: string;
   date: string;
   patient: BillPatient;
-  lineItems: Array<{
-    procedure: string;
-    toothNumber?: string;
-    amount: number;
-  }>;
+  // Overall provider for the header (web prints the deduped doctor list).
+  doctor?: string;
+  // How the patient paid (cash / card), shown on the receipt like the web.
+  paymentMethod?: PaymentMethod;
+  lineItems: BillReceiptLine[];
+  // Pre-payment figures the web receipt shows alongside the amount paid.
+  total: number;
+  totalDiscount: number;
+  totalPreviousPayment: number;
+  availableCredit: number;
   amountPaid: number;
   remainingBalance: number;
   currency: string;
