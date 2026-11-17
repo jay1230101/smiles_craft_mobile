@@ -5,6 +5,7 @@ const TOKEN_KEY = 'sc_jwt';
 const USER_KEY = 'sc_user';
 const REMEMBERED_EMAIL_KEY = 'sc_remembered_email';
 const CHAT_SEEN_KEY = 'sc_chat_seen';
+const BRANCH_KEY = 'sc_branch';
 
 const webMemory: Record<string, string | null> = {};
 
@@ -81,6 +82,21 @@ export const chatSeenStorage = {
   clear: () => removeItem(CHAT_SEEN_KEY),
 };
 
+// The branch (location) the user last selected in the multi-branch switcher,
+// stored as the location id or the literal "all". Per-user, so it is cleared on
+// logout alongside the token — a different clinic's user starts from their own
+// default branch rather than inheriting the previous selection.
+export const branchStorage = {
+  get: () => getItem(BRANCH_KEY),
+  set: (value: string) => setItem(BRANCH_KEY, value),
+  clear: () => removeItem(BRANCH_KEY),
+};
+
 export async function clearAuthStorage(): Promise<void> {
-  await Promise.all([tokenStorage.clear(), userStorage.clear(), chatSeenStorage.clear()]);
+  await Promise.all([
+    tokenStorage.clear(),
+    userStorage.clear(),
+    chatSeenStorage.clear(),
+    branchStorage.clear(),
+  ]);
 }

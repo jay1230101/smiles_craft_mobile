@@ -8,6 +8,7 @@ import {
 } from '@/lib/push-notifications';
 import { useActiveAppointmentStore } from '@/store/active-appointment';
 import { useActiveBillStore } from '@/store/active-bill';
+import { useBranchStore } from '@/store/branch';
 import { useDoctorFilterStore } from '@/store/doctor-filter';
 import { useEditEventStore } from '@/store/edit-event';
 import { useEditPatientStore } from '@/store/edit-patient';
@@ -64,6 +65,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set) => ({
       // by device/token, so repeat calls are harmless; it's best-effort and
       // never blocks startup.
       registerForPushNotifications();
+      // Restore the branch this user last viewed before /my-locations resolves,
+      // so the first data fetch after a restart targets the right branch.
+      useBranchStore.getState().hydrateSelection();
     } else {
       await clearAuthStorage();
       set({ status: 'unauthenticated', token: null, user: null });
@@ -88,6 +92,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set) => ({
       useEditPatientStore.getState().clear();
       useDoctorFilterStore.getState().reset();
       useNotificationsStore.getState().clear();
+      useBranchStore.getState().reset();
       await Promise.all([tokenStorage.set(res.token), userStorage.set(res.user)]);
       set({
         status: 'authenticated',
@@ -130,6 +135,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set) => ({
     useEditPatientStore.getState().clear();
     useDoctorFilterStore.getState().reset();
     useNotificationsStore.getState().clear();
+    useBranchStore.getState().reset();
     set({ status: 'unauthenticated', token: null, user: null, error: null });
   },
 

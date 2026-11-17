@@ -14,6 +14,7 @@ import { Screen } from '@/components/screen';
 import { Select, type SelectOption } from '@/components/select';
 import { TextInput } from '@/components/text-input';
 import { TimeField } from '@/components/time-field';
+import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useCreateAppointment } from '@/hooks/use-create-appointment';
 import { useMappedDoctors } from '@/hooks/use-mapped-doctors';
 import { useSearchPatients } from '@/hooks/use-search-patients';
@@ -22,6 +23,7 @@ import { mappedDoctorDisplayName } from '@/types/doctors';
 import {
   APPOINTMENT_MAX_DATE,
   APPOINTMENT_MIN_DATE,
+  addMinutesToHhMm,
   combineDateAndTime,
   DATE_REGEX,
   ddMmYyyyToIso,
@@ -32,6 +34,7 @@ import {
   TIME_REGEX,
 } from '@/lib/appointment-format';
 import { ms, s } from '@/lib/responsive';
+import { useBranchStore } from '@/store/branch';
 import { useNewAppointmentStore } from '@/store/new-appointment';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { CreateAppointmentRequest } from '@/types/appointments';
@@ -112,11 +115,23 @@ export default function AppointmentNewScreen() {
     };
   }, [prefill]);
 
+  // Multi-branch: a new appointment must belong to one branch. Under "All
+  // Branches" there is no single branch to book into, so we require the user to
+  // pick one first (reschedules are fine — they keep the appointment's branch).
+  const branchSelected = useBranchStore((st) => st.selected);
+  const branchCount = useBranchStore((st) => st.locations.length);
+  const mustPickBranch = branchCount > 1 && branchSelected === 'all';
+
   const { control, handleSubmit, formState, reset, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues,
     mode: 'onTouched',
   });
+
+  // Changing the start time auto-fills the end by the clinic's slot duration
+  // (client request), consistent with the Edit screen.
+  const { data: schedule } = useClinicSchedule();
+  const slotMinutes = schedule?.slotMinutes ?? 60;
 
   useEffect(() => {
     reset(defaultValues);
@@ -182,6 +197,13 @@ export default function AppointmentNewScreen() {
 
   const onSubmit = async (values: FormValues) => {
     setServerError(null);
+
+    if (mustPickBranch) {
+      setServerError(
+        'Select a branch before booking. Tap the branch chip at the top of the calendar (or Branch in your Profile) and choose one.',
+      );
+      return;
+    }
 
     if (!selectedPatient) {
       setPatientError('Search and select a patient first');
@@ -271,6 +293,16 @@ export default function AppointmentNewScreen() {
           </Text>
         </View>
       </View>
+
+      {mustPickBranch ? (
+        <View style={styles.branchBanner}>
+          <Ionicons name="business-outline" size={ms(18)} color="#B45309" />
+          <Text style={styles.branchBannerText}>
+            You&apos;re viewing all branches. Pick a branch (calendar chip or Profile) to book an
+            appointment.
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.topActions}>
         <Pressable
@@ -396,7 +428,11 @@ export default function AppointmentNewScreen() {
                 containerStyle={styles.flex}
                 label="Start *"
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(v) => {
+                  field.onChange(v);
+                  const end = addMinutesToHhMm(v, slotMinutes);
+                  if (end) setValue('endTime', end, { shouldValidate: true });
+                }}
                 error={fieldState.error?.message}
               />
             )}
@@ -726,6 +762,21 @@ const styles = StyleSheet.create({
   fieldError: {
     ...typography.body.small,
     color: colors.danger[500],
+  },
+  branchBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: s(12),
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFBEB',
+  },
+  branchBannerText: {
+    flex: 1,
+    ...typography.body.small,
+    color: '#92400E',
   },
   serverError: {
     ...typography.body.medium,

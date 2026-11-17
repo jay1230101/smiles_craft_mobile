@@ -97,6 +97,16 @@ export default function OrdersScreen() {
     [init?.status_list],
   );
 
+  // Default the dental status to "Completed" so the clinician only changes it
+  // when a procedure is still in process — one less selection per order (client
+  // request). Runs once the options load, and again after each add (resetForm
+  // clears status back to null), so every new row starts as Completed.
+  useEffect(() => {
+    if (status !== null || statusOptions.length === 0) return;
+    const completed = statusOptions.find((o) => /complet/i.test(o.value));
+    setStatus(completed ? completed.value : statusOptions[0].value);
+  }, [statusOptions, status]);
+
   if (!event) {
     return <Redirect href="/(tabs)/calendar" />;
   }

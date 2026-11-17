@@ -5,10 +5,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BranchSwitcher } from '@/components/branch-switcher';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Screen } from '@/components/screen';
 import { ms, s } from '@/lib/responsive';
 import { useAuthStore } from '@/store/auth';
+import { useBranchStore } from '@/store/branch';
 import { colors, spacing, typography } from '@/theme';
 import type { Role } from '@/types/auth';
 
@@ -22,6 +24,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const branchCount = useBranchStore((s) => s.locations.length);
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   const appVersion = (Constants.expoConfig as { version?: string } | null)?.version ?? '1.0.0';
@@ -119,6 +122,13 @@ export default function ProfileScreen() {
           </View>
         </View>
       </View>
+
+      {branchCount > 1 ? (
+        <>
+          <SectionTitle>Branch</SectionTitle>
+          <BranchSwitcher variant="row" />
+        </>
+      ) : null}
 
       <SectionTitle>Account</SectionTitle>
       <View style={styles.groupCard}>

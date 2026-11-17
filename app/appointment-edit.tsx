@@ -13,12 +13,14 @@ import { DateField } from '@/components/date-field';
 import { Screen } from '@/components/screen';
 import { TextInput } from '@/components/text-input';
 import { TimeField } from '@/components/time-field';
+import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useDeleteAppointment } from '@/hooks/use-delete-appointment';
 import { useSearchPatients } from '@/hooks/use-search-patients';
 import { useUpdateAppointment } from '@/hooks/use-update-appointment';
 import {
   APPOINTMENT_MAX_DATE,
   APPOINTMENT_MIN_DATE,
+  addMinutesToHhMm,
   combineDateAndTime,
   DATE_REGEX,
   ddMmYyyyToIso,
@@ -143,11 +145,17 @@ function EditForm({
     };
   }, [event]);
 
-  const { control, handleSubmit, formState, reset } = useForm<FormValues>({
+  const { control, handleSubmit, formState, reset, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: initialDefaults,
     mode: 'onTouched',
   });
+
+  // Changing the start time auto-fills the end time by the clinic's slot
+  // duration (e.g. +30 min) so staff don't set the end manually (client
+  // request). Falls back to 60 min until the schedule loads.
+  const { data: schedule } = useClinicSchedule();
+  const slotMinutes = schedule?.slotMinutes ?? 60;
 
   useEffect(() => {
     reset(initialDefaults);
@@ -388,7 +396,11 @@ function EditForm({
                 containerStyle={styles.flex}
                 label="Start *"
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(v) => {
+                  field.onChange(v);
+                  const end = addMinutesToHhMm(v, slotMinutes);
+                  if (end) setValue('endTime', end, { shouldValidate: true });
+                }}
                 error={fieldState.error?.message}
               />
             )}

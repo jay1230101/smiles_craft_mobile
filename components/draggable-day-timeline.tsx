@@ -26,7 +26,9 @@ import type { BackendEvent } from '@/types/appointments';
 
 const HOUR_HEIGHT = s(72);
 const TIME_LABEL_WIDTH = s(60);
-const LONG_PRESS_MS = 300;
+// Hold duration before an event card enters drag mode. Kept short so the
+// press-and-hold-to-drag gesture activates quickly and feels responsive.
+const LONG_PRESS_MS = 250;
 // Minimum row height — keeps half-hour slots tappable (above the iOS 44dp
 // minimum) without compressing labels onto two lines.
 const MIN_SLOT_HEIGHT = s(44);

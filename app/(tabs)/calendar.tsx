@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 
 import { AppointmentPopover } from '@/components/appointment-popover';
+import { BranchSwitcher } from '@/components/branch-switcher';
 import { DoctorPicker } from '@/components/doctor-picker';
 import { DraggableDayTimeline } from '@/components/draggable-day-timeline';
 import { Screen } from '@/components/screen';
@@ -26,6 +27,7 @@ import {
 import { DEMO_MODE, getMockCalendarEvents } from '@/lib/mock-appointments';
 import { ms, s } from '@/lib/responsive';
 import { useAuthStore } from '@/store/auth';
+import { useBranchStore } from '@/store/branch';
 import { useDoctorFilterStore } from '@/store/doctor-filter';
 import { useNewAppointmentStore } from '@/store/new-appointment';
 import { colors, radius, spacing, typography } from '@/theme';
@@ -43,9 +45,14 @@ export default function CalendarScreen() {
   const setNewAppointmentPrefill = useNewAppointmentStore((s) => s.setPrefill);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [view, setView] = useState<CalendarView>('Day');
+  // When the user drills from Week into Day to book, remember to send them back
+  // to Week once they return from the booking screen (client request). Cleared
+  // if they change the view themselves in the meantime.
+  const returnToWeekRef = useRef(false);
   const [activeEvent, setActiveEvent] = useState<BackendEvent | null>(null);
   const selectedDoctorId = useDoctorFilterStore((s) => s.selectedDoctorId);
   const setSelectedDoctorId = useDoctorFilterStore((s) => s.setSelectedDoctorId);
+  const multiBranch = useBranchStore((s) => s.locations.length > 1);
   const bottomTabHeight = useBottomTabBarHeight();
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
 
@@ -74,7 +81,13 @@ export default function CalendarScreen() {
   useFocusEffect(
     useCallback(() => {
       refetchEvents();
-    }, [refetchEvents]),
+      // Coming back from the booking screen after drilling in from Week —
+      // return to the Week view the user started on.
+      if (returnToWeekRef.current && view === 'Day') {
+        returnToWeekRef.current = false;
+        setView('Week');
+      }
+    }, [refetchEvents, view]),
   );
 
   // DoctorPicker still expects a Doctor shape. MappedDoctor has a single
@@ -275,6 +288,11 @@ export default function CalendarScreen() {
       <Screen
         contentContainerStyle={[styles.container, { paddingBottom: safeBottomPadding }]}
         edges={['top']}>
+        {multiBranch ? (
+          <View style={styles.branchRow}>
+            <BranchSwitcher variant="chip" />
+          </View>
+        ) : null}
         <View style={styles.dateNav}>
         <Pressable
           accessibilityRole="button"
@@ -322,7 +340,10 @@ export default function CalendarScreen() {
               key={v}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              onPress={() => setView(v)}
+              onPress={() => {
+                returnToWeekRef.current = false;
+                setView(v);
+              }}
               style={[styles.tab, active && styles.tabActive]}>
               <Text style={[styles.tabText, active && styles.tabTextActive]}>{v}</Text>
             </Pressable>
@@ -353,6 +374,7 @@ export default function CalendarScreen() {
           slotMinutes={slotMinutes}
           onSelectEvent={handleSelectEvent}
           onOpenDay={(date) => {
+            returnToWeekRef.current = true;
             setSelectedDate(date);
             setView('Day');
           }}
@@ -603,6 +625,10 @@ const styles = StyleSheet.create({
   container: {
     paddingTop: spacing.sm,
     gap: spacing.lg,
+  },
+  branchRow: {
+    alignItems: 'flex-start',
+    marginBottom: spacing.sm,
   },
   dateNav: {
     flexDirection: 'row',

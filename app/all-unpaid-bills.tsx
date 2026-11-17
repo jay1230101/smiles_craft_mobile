@@ -22,10 +22,13 @@ export default function AllUnpaidBillsScreen() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return rows;
+    // Guard every field: /getPendingBills can return a null patient_name or
+    // provider (e.g. an unassigned clinician), and calling .toLowerCase() on
+    // null threw and crashed the app the moment the user typed in the search.
     return rows.filter(
       (r) =>
-        r.patient_name.toLowerCase().includes(q) ||
-        r.provider.toLowerCase().includes(q),
+        (r.patient_name || '').toLowerCase().includes(q) ||
+        (r.provider || '').toLowerCase().includes(q),
     );
   }, [rows, query]);
 

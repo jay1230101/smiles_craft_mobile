@@ -20,6 +20,12 @@ export const endpoints = {
     // context uses to title receipts.
     info: '/getClinics',
   },
+  locations: {
+    // The branches the logged-in user may work in, for the branch switcher:
+    // { status, data: [{ id, name }], default_id }. A single-branch clinic
+    // returns one entry; the switcher UI stays hidden in that case.
+    mine: '/my-locations',
+  },
   appointments: {
     cancellationReasons: '/cancellation-reasons',
     cancel: '/cancel-appt',

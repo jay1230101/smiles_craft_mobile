@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
+import { useMyLocations } from '@/hooks/use-my-locations';
 import { ms, s } from '@/lib/responsive';
 import { useAuthStore } from '@/store/auth';
 import { colors } from '@/theme';
@@ -48,6 +49,9 @@ export default function TabLayout() {
   // applies on mobile. `can` fails open until the map loads / on error, so we
   // gate the first paint on isLoading to avoid tabs appearing then vanishing.
   const { can, isLoading } = useAuthorizedPages();
+  // Load the user's branches and seed the branch store / X-Location-Id header.
+  // Non-blocking: single-branch clinics behave exactly as before.
+  useMyLocations();
 
   if (status === 'unauthenticated') {
     return <Redirect href="/(auth)/login" />;

@@ -1,5 +1,6 @@
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { tokenStorage } from './storage';
+import { currentLocationHeader } from '@/store/branch';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'https://www.smilescraft.com';
 
@@ -24,6 +25,15 @@ apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) =>
   const token = await tokenStorage.get();
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`);
+  }
+  // Multi-branch scoping. The backend's with_location decorator reads this
+  // header: a location id scopes the response to that branch, "all" spans every
+  // branch (read-only endpoints only). We send it only when the user has more
+  // than one branch; a single-branch clinic sends nothing and the backend
+  // defaults to its one location, so today's clinics are unaffected.
+  const location = currentLocationHeader();
+  if (location) {
+    config.headers.set('X-Location-Id', location);
   }
   return config;
 });

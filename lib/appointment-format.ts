@@ -43,6 +43,18 @@ export function parseTime(hhmm: string): number | null {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
+// Add `minutes` to an "HH:MM" time, wrapping within a 24h day. Returns null for
+// an unparseable input. Used to auto-fill an appointment's end time from its
+// start time by the clinic's configured slot duration.
+export function addMinutesToHhMm(hhmm: string, minutes: number): string | null {
+  const base = parseTime(hhmm);
+  if (base === null) return null;
+  const total = (((base + minutes) % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(total / 60)).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 export function formatTimeMask(input: string): string {
   const digits = input.replace(/\D/g, '').slice(0, 4);
   if (digits.length <= 2) return digits;
