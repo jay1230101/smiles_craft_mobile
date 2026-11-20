@@ -17,17 +17,16 @@ export type GetMappedDoctorsResponse = {
   data?: { clinic: string | number; doctor_id: number; doctor_name: string }[];
 };
 
-// Backend names sometimes already carry an honorific ("Dr Rami Hamdan"), so
-// the guard matches "Dr" with an OPTIONAL period — otherwise we'd render
-// "Dr. Dr Rami Hamdan". Kept in sync with formatDoctorName in lib/appointments.
+// Show the clinician name EXACTLY as entered on the web "Add Clinic User"
+// form (i.e. as stored in the user table). The "Dr" honorific is optional
+// there — some clinicians (e.g. physiotherapists) aren't doctors — so we
+// never force one on. This mirrors the web app and formatDoctorName in
+// lib/appointments; a name already stored as "Dr Rami Hamdan" is shown as-is.
 export function doctorDisplayName(doctor: Doctor): string {
   const full = `${(doctor.name ?? '').trim()} ${(doctor.family ?? '').trim()}`.trim();
-  if (!full) return 'Doctor';
-  return /^Dr\.?\s/i.test(full) ? full : `Dr. ${full}`;
+  return full || 'Doctor';
 }
 
 export function mappedDoctorDisplayName(doctor: MappedDoctor): string {
-  const name = (doctor.name ?? '').trim();
-  if (!name) return 'Doctor';
-  return /^Dr\.?\s/i.test(name) ? name : `Dr. ${name}`;
+  return (doctor.name ?? '').trim() || 'Doctor';
 }

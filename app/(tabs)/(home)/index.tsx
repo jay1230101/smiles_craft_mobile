@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { AppointmentCard } from '@/components/appointment-card';
+import { BranchSwitcher } from '@/components/branch-switcher';
 import { DoctorPicker } from '@/components/doctor-picker';
 import { LinkText } from '@/components/link-text';
 import { ChatButton } from '@/components/chat-button';
@@ -32,6 +33,7 @@ import {
   getMockCalendarEvents,
 } from '@/lib/mock-appointments';
 import { useAuthStore } from '@/store/auth';
+import { useBranchStore } from '@/store/branch';
 import { useDoctorFilterStore } from '@/store/doctor-filter';
 import { countChatUnread, useChatUnreadStore } from '@/store/chat-unread';
 import { useNotificationsStore } from '@/store/notifications';
@@ -52,6 +54,7 @@ export default function HomeScreen() {
   );
   const selectedDoctorId = useDoctorFilterStore((s) => s.selectedDoctorId);
   const setSelectedDoctorId = useDoctorFilterStore((s) => s.setSelectedDoctorId);
+  const multiBranch = useBranchStore((s) => s.locations.length > 1);
   const hasUnreadNotifications = useNotificationsStore((s) =>
     s.items.some((it) => !it.read),
   );
@@ -185,6 +188,12 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      {multiBranch ? (
+        <View style={styles.branchBar}>
+          <BranchSwitcher variant="chip" />
+        </View>
+      ) : null}
+
       {showDoctorPicker && doctors && doctors.length > 0 ? (
         <DoctorPicker
           doctors={doctors}
@@ -272,6 +281,13 @@ const styles = StyleSheet.create({
   container: {
     paddingTop: spacing.sm,
     gap: spacing.xl,
+  },
+  // Branch chip sits right-aligned just under the greeting; the small negative
+  // top margin pulls it up toward the header so it reads as part of it rather
+  // than a free-floating row (the container uses a large xl gap).
+  branchBar: {
+    alignItems: 'flex-end',
+    marginTop: -spacing.sm,
   },
   headerRow: {
     flexDirection: 'row',

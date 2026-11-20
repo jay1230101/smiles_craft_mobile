@@ -5,12 +5,14 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { BranchSwitcher } from '@/components/branch-switcher';
 import { Screen } from '@/components/screen';
 import { formatDoctorName } from '@/lib/appointments';
 import { usePeriods } from '@/hooks/use-periods';
 import { useReportData } from '@/hooks/use-report-data';
 import { useReportsList } from '@/hooks/use-reports-list';
 import { ms, s } from '@/lib/responsive';
+import { useBranchStore } from '@/store/branch';
 import { colors, spacing, typography } from '@/theme';
 import {
   formatPeriodLabel,
@@ -28,6 +30,7 @@ export default function ReportsScreen() {
   const bottomTabHeight = useBottomTabBarHeight();
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
   const queryClient = useQueryClient();
+  const multiBranch = useBranchStore((s) => s.locations.length > 1);
 
   // Reports data is also edited on the web (new treatments, expenses, whole new
   // months). The tab stays mounted while the user is elsewhere in the app, so
@@ -69,9 +72,12 @@ export default function ReportsScreen() {
     <Screen
       contentContainerStyle={[styles.container, { paddingBottom: safeBottomPadding }]}
       edges={['top']}>
-      <View style={styles.headerText}>
-        <Text style={styles.title}>Reports</Text>
-        <Text style={styles.subtitle}>Clinic performance and financial reports</Text>
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>Reports</Text>
+          <Text style={styles.subtitle}>Clinic performance and financial reports</Text>
+        </View>
+        {multiBranch ? <BranchSwitcher variant="chip" /> : null}
       </View>
 
       {isListLoading ? (
@@ -384,7 +390,14 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.lg,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
   headerText: {
+    flex: 1,
     gap: spacing.xs,
   },
   title: {

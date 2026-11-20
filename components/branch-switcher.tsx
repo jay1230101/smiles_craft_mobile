@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/lib/query-client';
 import { ms, s } from '@/lib/responsive';
@@ -37,6 +38,7 @@ export function BranchSwitcher({ variant }: { variant: 'row' | 'chip' }) {
   const selected = useBranchStore((st) => st.selected);
   const select = useBranchStore((st) => st.select);
   const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
 
   if (locations.length <= 1) return null;
 
@@ -94,40 +96,56 @@ export function BranchSwitcher({ variant }: { variant: 'row' | 'chip' }) {
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            style={[
+              styles.sheet,
+              // Clear the Android gesture/nav bar so the last option (All
+              // Branches) isn't hidden behind it. useSafeAreaInsets can report
+              // 0 inside an RN Modal on some Android stacks, so floor it.
+              { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.lg },
+            ]}
+            onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>Switch branch</Text>
             <Text style={styles.sheetHint}>
               Pick a branch to work in, or view all branches together.
             </Text>
-            {options.map((opt) => {
-              const active = isSelected(opt.value);
-              return (
-                <Pressable
-                  key={opt.key}
-                  accessibilityRole="button"
-                  onPress={() => choose(opt.value)}
-                  style={({ pressed }) => [
-                    styles.option,
-                    active && styles.optionActive,
-                    pressed && styles.pressed,
-                  ]}>
-                  <Ionicons
-                    name={opt.value === 'all' ? 'grid-outline' : 'business-outline'}
-                    size={ms(18)}
-                    color={active ? ACCENT : TEXT_SECONDARY}
-                  />
-                  <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
-                    {opt.label}
-                  </Text>
-                  {active ? (
-                    <Ionicons name="checkmark-circle" size={ms(20)} color={ACCENT} />
-                  ) : (
-                    <View style={styles.optionCheckSpacer} />
-                  )}
-                </Pressable>
-              );
-            })}
+            {/* Scrolls if a clinic ever has many branches, and keeps the sheet
+                within the screen so every option stays reachable. */}
+            <ScrollView
+              style={styles.optionsScroll}
+              contentContainerStyle={styles.optionsContent}
+              showsVerticalScrollIndicator={false}
+              bounces={false}>
+              {options.map((opt) => {
+                const active = isSelected(opt.value);
+                return (
+                  <Pressable
+                    key={opt.key}
+                    accessibilityRole="button"
+                    onPress={() => choose(opt.value)}
+                    style={({ pressed }) => [
+                      styles.option,
+                      active && styles.optionActive,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons
+                      name={opt.value === 'all' ? 'grid-outline' : 'business-outline'}
+                      size={ms(18)}
+                      color={active ? ACCENT : TEXT_SECONDARY}
+                    />
+                    <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
+                      {opt.label}
+                    </Text>
+                    {active ? (
+                      <Ionicons name="checkmark-circle" size={ms(20)} color={ACCENT} />
+                    ) : (
+                      <View style={styles.optionCheckSpacer} />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -190,8 +208,17 @@ const styles = StyleSheet.create({
     borderTopRightRadius: s(22),
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xl,
+    // paddingBottom is applied inline (safe-area aware).
     gap: spacing.xs,
+    // Never let the sheet grow past the screen; the option list scrolls.
+    maxHeight: '80%',
+  },
+  optionsScroll: {
+    alignSelf: 'stretch',
+  },
+  optionsContent: {
+    gap: spacing.xs,
+    paddingTop: spacing.xs,
   },
   sheetHandle: {
     alignSelf: 'center',

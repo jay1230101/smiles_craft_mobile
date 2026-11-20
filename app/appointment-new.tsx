@@ -223,9 +223,9 @@ export default function AppointmentNewScreen() {
     }
 
     const doctor = doctorOptions.find((d) => d.value === values.doctorId);
-    const doctorName = doctor
-      ? doctor.label.replace(/^Dr\.\s*/, '')
-      : prefill?.doctorName ?? '';
+    // The option label is now the clinician's raw name (no forced "Dr"
+    // honorific), so send it straight through to match what the web stores.
+    const doctorName = doctor ? doctor.label : prefill?.doctorName ?? '';
 
     const payload: CreateAppointmentRequest = {
       // Fresh UUID per submission so the backend takes the "first time

@@ -4,11 +4,13 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BranchSwitcher } from '@/components/branch-switcher';
 import { Screen } from '@/components/screen';
 import { SearchInput } from '@/components/search-input';
 import { useCurrentBills } from '@/hooks/use-current-bills';
 import { ms, s } from '@/lib/responsive';
 import { useActiveBillStore } from '@/store/active-bill';
+import { useBranchStore } from '@/store/branch';
 import { colors, spacing, typography } from '@/theme';
 import { fullPatientName, patientInitials, type CurrentBillEntry } from '@/types/billing';
 
@@ -22,6 +24,7 @@ export default function BillingScreen() {
   const { data, isLoading, isError, refetch, isRefetching } = useCurrentBills();
   const setPatient = useActiveBillStore((s) => s.setPatient);
   const [query, setQuery] = useState('');
+  const multiBranch = useBranchStore((s) => s.locations.length > 1);
 
   // Collecting a payment discharges the patient, but that discharge emits no
   // clinic-room socket event (the web removes the row from its own local state
@@ -80,6 +83,7 @@ export default function BillingScreen() {
           <Text style={styles.title}>Billing</Text>
           <Text style={styles.subtitle}>{formatTotal(total)} patients with pending charges today</Text>
         </View>
+        {multiBranch ? <BranchSwitcher variant="chip" /> : null}
       </View>
 
       <SearchInput
@@ -181,7 +185,7 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: spacing.md,
   },
   headerText: {

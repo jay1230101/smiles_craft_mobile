@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 
@@ -72,6 +72,20 @@ export default function CalendarScreen() {
   const user = useAuthStore((s) => s.user);
   const updateAppointment = useUpdateAppointment();
 
+  // Read `view` and `refetch` through refs so the focus effect below can stay
+  // on a stable (empty-deps) callback. If `view` were a dependency of the
+  // focus effect, switching Week→Day *in-screen* (tapping a day drills into
+  // Day view) would re-run the effect right away while the screen is still
+  // focused — and the return-to-week check would fire on that same switch,
+  // bouncing the user straight back to Week before they could book. That
+  // showed up as the Week view "shaking" and refusing to let you take an
+  // appointment. The return-to-week must only happen when the calendar
+  // regains focus after the booking screen is dismissed.
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const refetchEventsRef = useRef(refetchEvents);
+  refetchEventsRef.current = refetchEvents;
+
   // Socket events keep the calendar live for anything done through the app, but
   // they can't cover everything: a booking removed directly in the database
   // emits nothing, and any event sent while the socket was down is simply lost.
@@ -80,14 +94,16 @@ export default function CalendarScreen() {
   // reports tabs.
   useFocusEffect(
     useCallback(() => {
-      refetchEvents();
+      refetchEventsRef.current();
       // Coming back from the booking screen after drilling in from Week —
-      // return to the Week view the user started on.
-      if (returnToWeekRef.current && view === 'Day') {
+      // return to the Week view the user started on. Guarded on an actual
+      // focus (empty-deps callback), so it never fires on the in-screen
+      // Week→Day switch itself.
+      if (returnToWeekRef.current && viewRef.current === 'Day') {
         returnToWeekRef.current = false;
         setView('Week');
       }
-    }, [refetchEvents, view]),
+    }, []),
   );
 
   // DoctorPicker still expects a Doctor shape. MappedDoctor has a single
@@ -199,14 +215,28 @@ export default function CalendarScreen() {
     // the move. The same prompt asks whether to notify the patient by WhatsApp,
     // so nothing is sent automatically: only "Reschedule & WhatsApp" sends it;
     // "Reschedule only", "Cancel", or dismissing sends nothing.
+    const cancelBtn = { text: 'Cancel', style: 'cancel' as const };
+    const rescheduleOnlyBtn = {
+      text: 'Reschedule only',
+      onPress: () => doReschedule(false),
+    };
+    const rescheduleWhatsAppBtn = {
+      text: 'Reschedule & WhatsApp',
+      onPress: () => doReschedule(true),
+    };
+    // Keep "Reschedule only" above "Reschedule & WhatsApp" on both platforms
+    // (client request). iOS renders Alert buttons top-to-bottom in array order
+    // (cancel pinned to the bottom); Android maps the LAST array entry to the
+    // "positive" button, which Material stacks on TOP — so the two orders are
+    // mirror images and each needs its own arrangement.
+    const buttons =
+      Platform.OS === 'android'
+        ? [cancelBtn, rescheduleWhatsAppBtn, rescheduleOnlyBtn]
+        : [cancelBtn, rescheduleOnlyBtn, rescheduleWhatsAppBtn];
     Alert.alert(
       'Reschedule appointment',
       `Move from ${prettyOld} to ${prettyNew}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reschedule only', onPress: () => doReschedule(false) },
-        { text: 'Reschedule & WhatsApp', onPress: () => doReschedule(true) },
-      ],
+      buttons,
     );
   };
 
@@ -627,8 +657,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   branchRow: {
-    alignItems: 'flex-start',
-    marginBottom: spacing.sm,
+    alignItems: 'flex-end',
   },
   dateNav: {
     flexDirection: 'row',
