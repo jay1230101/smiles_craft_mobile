@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DateField } from '@/components/date-field';
 import { Screen } from '@/components/screen';
 import { Select, type SelectOption } from '@/components/select';
+import { useTerminology } from '@/hooks/use-terminology';
 import { useStoreReminder, useWhatsAppTemplates } from '@/hooks/use-whatsapp-templates';
 import { ms, s } from '@/lib/responsive';
 import { useActiveAppointmentStore } from '@/store/active-appointment';
@@ -24,6 +25,7 @@ export default function ScheduleWhatsAppScreen() {
   const clearEvent = useActiveAppointmentStore((s) => s.clear);
   const { data: templates, isLoading } = useWhatsAppTemplates();
   const storeReminder = useStoreReminder();
+  const t = useTerminology();
 
   const [templateName, setTemplateName] = useState<string | null>(null);
   const [date, setDate] = useState<string>('');
@@ -112,7 +114,7 @@ export default function ScheduleWhatsAppScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Schedule Future WhatsApp</Text>
-          <Text style={styles.subtitle}>{fullName || 'Patient'}</Text>
+          <Text style={styles.subtitle}>{fullName || t.Noun}</Text>
         </View>
       </View>
 
@@ -175,7 +177,7 @@ export default function ScheduleWhatsAppScreen() {
         visible={successOpen}
         variant="success"
         title="Reminder Scheduled"
-        message={`We'll send the WhatsApp reminder to ${fullName || 'this patient'} on the chosen date.`}
+        message={`We'll send the WhatsApp reminder to ${fullName || `this ${t.noun}`} on the chosen date.`}
         confirmLabel="Done"
         onConfirm={() => {
           setSuccessOpen(false);

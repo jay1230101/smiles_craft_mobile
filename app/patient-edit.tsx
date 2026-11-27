@@ -12,6 +12,7 @@ import { Screen } from '@/components/screen';
 import { Select, type SelectOption } from '@/components/select';
 import { TextInput } from '@/components/text-input';
 import { useGenders } from '@/hooks/use-genders';
+import { useTerminology } from '@/hooks/use-terminology';
 import { useUpdatePatient } from '@/hooks/use-update-patient';
 import {
   DEFAULT_COUNTRY,
@@ -19,6 +20,7 @@ import {
   stripDialCode,
   type Country,
 } from '@/lib/countries';
+import { REFERRAL_SOURCES } from '@/lib/referral-sources';
 import { ms, s } from '@/lib/responsive';
 import { dobToBackend, patientSchema, type PatientFormValues } from '@/lib/schemas';
 import { useEditPatientStore } from '@/store/edit-patient';
@@ -55,6 +57,7 @@ function EditForm({
 }) {
   const { data: genders } = useGenders();
   const updatePatient = useUpdatePatient();
+  const t = useTerminology();
   const [serverError, setServerError] = useState<string | null>(null);
   const [successOpen, setSuccessOpen] = useState(false);
 
@@ -72,6 +75,8 @@ function EditForm({
       phone: stripDialCode(patient.phone ?? '', initialCountry),
       gender: patient.gender ?? '',
       allergy: patient.allergy ?? '',
+      address: patient.address ?? '',
+      referred_by: patient.referred_by ?? '',
     }),
     [patient, initialCountry],
   );
@@ -89,6 +94,11 @@ function EditForm({
   const genderOptions: SelectOption<string>[] = useMemo(
     () => (genders ?? []).map((g) => ({ value: g.gen, label: g.gen })),
     [genders],
+  );
+
+  const referralOptions: SelectOption<string>[] = useMemo(
+    () => REFERRAL_SOURCES.map((r) => ({ value: r, label: r })),
+    [],
   );
 
   const goBack = () => {
@@ -116,6 +126,8 @@ function EditForm({
       phone: `${country.dial}${localPhone}`,
       gender: values.gender || undefined,
       allergy: values.allergy?.trim() || undefined,
+      address: values.address?.trim() || undefined,
+      referred_by: values.referred_by || undefined,
     };
 
     try {
@@ -123,10 +135,10 @@ function EditForm({
       if (res.status === 200 || res.status === 'success') {
         setSuccessOpen(true);
       } else {
-        setServerError(res.message || 'Could not update patient.');
+        setServerError(res.message || `Could not update ${t.noun}.`);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not update patient.';
+      const message = err instanceof Error ? err.message : `Could not update ${t.noun}.`;
       setServerError(message);
     }
   };
@@ -142,8 +154,8 @@ function EditForm({
           <Ionicons name="chevron-back" size={s(20)} color={HEADING_COLOR} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Edit Patient</Text>
-          <Text style={styles.subtitle}>Edit and update the details of the patients.</Text>
+          <Text style={styles.title}>{`Edit ${t.Noun}`}</Text>
+          <Text style={styles.subtitle}>{`Edit and update the details of the ${t.nouns}.`}</Text>
         </View>
       </View>
 
@@ -241,6 +253,39 @@ function EditForm({
 
         <Controller
           control={control}
+          name="address"
+          render={({ field, fieldState }) => (
+            <TextInput
+              label="Address (Optional)"
+              placeholder="Enter address"
+              autoCapitalize="sentences"
+              maxLength={255}
+              value={field.value ?? ''}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              returnKeyType="next"
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="referred_by"
+          render={({ field, fieldState }) => (
+            <Select<string>
+              label="Referred By (Optional)"
+              placeholder="Select source"
+              value={field.value || null}
+              options={referralOptions}
+              onChange={(v) => field.onChange(v ?? '')}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
           name="allergy"
           render={({ field, fieldState }) => (
             <TextInput
@@ -289,8 +334,8 @@ function EditForm({
       <ConfirmDialog
         visible={successOpen}
         variant="success"
-        title="Patient Updated"
-        message={`${[patient.name, patient.family].filter(Boolean).join(' ').trim() || 'The patient'}'s details have been saved successfully.`}
+        title={`${t.Noun} Updated`}
+        message={`${[patient.name, patient.family].filter(Boolean).join(' ').trim() || `The ${t.noun}`}'s details have been saved successfully.`}
         confirmLabel="Done"
         onConfirm={() => {
           setSuccessOpen(false);

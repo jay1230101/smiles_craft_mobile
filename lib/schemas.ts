@@ -39,6 +39,8 @@ export const patientSchema = z.object({
     .regex(DIGITS_ONLY, 'Digits only, no spaces or symbols'),
   gender: z.string().trim().optional(),
   allergy: z.string().trim().optional(),
+  address: z.string().trim().optional(),
+  referred_by: z.string().trim().optional(),
 });
 
 export type PatientFormValues = z.infer<typeof patientSchema>;

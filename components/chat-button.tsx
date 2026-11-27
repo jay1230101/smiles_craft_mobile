@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useTerminology } from '@/hooks/use-terminology';
 import { colors, radius } from '@/theme';
 
 type Props = {
@@ -10,10 +11,11 @@ type Props = {
 
 export function ChatButton({ onPress, unread = 0 }: Props) {
   const hasUnread = unread > 0;
+  const t = useTerminology();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Patient chats"
+      accessibilityLabel={`${t.Noun} chats`}
       onPress={onPress}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
       <Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.neutral[500]} />

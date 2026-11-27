@@ -11,6 +11,8 @@ export type UpdatePatientRequest = {
   phone: string;
   gender?: string;
   allergy?: string;
+  address?: string;
+  referred_by?: string;
 };
 
 export type UpdatePatientResponse =
@@ -39,6 +41,8 @@ export type PatientListItem = {
   doctor_id?: number;
   doctor_name?: string;
   allergy?: string;
+  address?: string;
+  referred_by?: string;
 };
 
 export type RegisterPatientRequest = {
@@ -48,6 +52,8 @@ export type RegisterPatientRequest = {
   phone: string;
   gender?: string;
   allergy?: string;
+  address?: string;
+  referred_by?: string;
   force_create?: boolean;
 };
 

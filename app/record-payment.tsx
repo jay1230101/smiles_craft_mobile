@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/checkbox';
 import { Screen } from '@/components/screen';
 import { useBillDetail } from '@/hooks/use-bill-detail';
 import { useRecordPayment } from '@/hooks/use-record-payment';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import { useActiveBillStore } from '@/store/active-bill';
 import { colors, spacing, typography } from '@/theme';
@@ -23,6 +24,7 @@ export default function RecordPaymentScreen() {
 
   const { data, isLoading, isError } = useBillDetail(patientId);
   const recordPayment = useRecordPayment();
+  const t = useTerminology();
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [amountText, setAmountText] = useState('');
@@ -83,7 +85,7 @@ export default function RecordPaymentScreen() {
       return;
     }
     if (!data?.patient) {
-      setErrorMessage('Patient details are still loading. Please retry.');
+      setErrorMessage(`${t.Noun} details are still loading. Please retry.`);
       return;
     }
     const paidEncounters = encounters.filter((e) => selectedIds.includes(e.id));
@@ -125,7 +127,7 @@ export default function RecordPaymentScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Record Payment</Text>
-          <Text style={styles.subtitle}>{patientName || 'Patient'}</Text>
+          <Text style={styles.subtitle}>{patientName || t.Noun}</Text>
         </View>
       </View>
 
@@ -135,7 +137,7 @@ export default function RecordPaymentScreen() {
         </View>
       ) : isError || encounters.length === 0 ? (
         <View style={styles.center}>
-          <Text style={styles.errorText}>Couldn’t load this patient’s outstanding bills.</Text>
+          <Text style={styles.errorText}>{`Couldn’t load this ${t.noun}’s outstanding bills.`}</Text>
         </View>
       ) : (
         <>

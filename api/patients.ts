@@ -95,6 +95,8 @@ export async function updatePatientRequest(
     gender: payload.gender ?? '',
     email: payload.email ?? '',
     allergy: payload.allergy ?? '',
+    address: payload.address ?? '',
+    referred_by: payload.referred_by ?? '',
     force_create: true,
   };
   const { data } = await apiClient.post<UpdatePatientResponse>(

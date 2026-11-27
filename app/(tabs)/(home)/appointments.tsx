@@ -9,6 +9,7 @@ import { LinkText } from '@/components/link-text';
 import { Screen } from '@/components/screen';
 import { SearchInput } from '@/components/search-input';
 import { useAllEvents } from '@/hooks/use-appointments';
+import { useTerminology } from '@/hooks/use-terminology';
 import {
   eventToAppointmentItem,
   eventsForDate,
@@ -23,6 +24,7 @@ export default function AppointmentsScreen() {
   const bottomTabHeight = useBottomTabBarHeight();
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
   const { data: events, isLoading, isError, refetch, isRefetching } = useAllEvents();
+  const t = useTerminology();
 
   const today = useMemo(() => todayYMD(), []);
 
@@ -53,7 +55,7 @@ export default function AppointmentsScreen() {
         <BackButton />
         <View style={styles.titleBlock}>
           <Text style={styles.title}>All Appointment’s</Text>
-          <Text style={styles.subtitle}>{`${totalLabel} Total Patients`}</Text>
+          <Text style={styles.subtitle}>{`${totalLabel} Total ${t.Nouns}`}</Text>
         </View>
         <Pressable
           accessibilityRole="button"

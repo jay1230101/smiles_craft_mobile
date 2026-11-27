@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Screen } from '@/components/screen';
 import { SearchInput } from '@/components/search-input';
 import { usePendingBills } from '@/hooks/use-pending-bills';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import { colors, spacing, typography } from '@/theme';
 import type { PendingBillEntry } from '@/types/billing';
@@ -16,6 +17,7 @@ const SUBTITLE_COLOR = '#64748B';
 export default function AllUnpaidBillsScreen() {
   const router = useRouter();
   const { data, isLoading, isError, refetch, isRefetching } = usePendingBills();
+  const t = useTerminology();
   const [query, setQuery] = useState('');
 
   const rows = data?.data ?? [];
@@ -59,7 +61,7 @@ export default function AllUnpaidBillsScreen() {
       </View>
 
       <SearchInput
-        placeholder="Search by patient or clinician"
+        placeholder={`Search by ${t.noun} or ${t.pro}`}
         value={query}
         onChangeText={setQuery}
       />

@@ -17,6 +17,7 @@ import { TextInput } from '@/components/text-input';
 import { usePendingProcedures } from '@/hooks/use-pending-procedures';
 import { useProcedureInit } from '@/hooks/use-procedure-init';
 import { useSubmitTreatmentPlan } from '@/hooks/use-submit-treatment-plan';
+import { useTerminology } from '@/hooks/use-terminology';
 import { formatDoctorName } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
 import { useActiveAppointmentStore } from '@/store/active-appointment';
@@ -50,6 +51,7 @@ export default function OrdersScreen() {
     event?.resourceId ?? null,
   );
   const submitMutation = useSubmitTreatmentPlan();
+  const t = useTerminology();
 
   const [procedureId, setProcedureId] = useState<string | null>(null);
   const [price, setPrice] = useState<string>('');
@@ -327,13 +329,13 @@ export default function OrdersScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Treatment & Orders</Text>
-          <Text style={styles.subtitle}>{fullName || 'Patient'}</Text>
+          <Text style={styles.subtitle}>{fullName || t.Noun}</Text>
         </View>
       </View>
 
       <View style={styles.readOnlyRow}>
         <ReadOnlyField
-          label="Clinician"
+          label={t.Pro}
           value={formatDoctorName(event.doctor || user?.user_name) || '—'}
         />
         <ReadOnlyField label="Visit Date" value={visitDate} />
@@ -459,7 +461,7 @@ export default function OrdersScreen() {
               <ActivityIndicator color={colors.primary[500]} />
             </View>
           ) : (pending?.procedures ?? []).length === 0 ? (
-            <Text style={styles.emptyText}>No pending procedures for this patient.</Text>
+            <Text style={styles.emptyText}>{`No pending procedures for this ${t.noun}.`}</Text>
           ) : (
             <View style={styles.pendingList}>
               {(pending?.procedures ?? []).map((p) => (
@@ -499,7 +501,7 @@ export default function OrdersScreen() {
         visible={successOpen}
         variant="success"
         title="Orders Saved"
-        message={`${fullName || 'The patient'} has been added to the cashier queue.`}
+        message={`${fullName || `The ${t.noun}`} has been added to the cashier queue.`}
         confirmLabel="Done"
         onConfirm={() => {
           setSuccessOpen(false);

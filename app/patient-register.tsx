@@ -13,7 +13,9 @@ import { Select, type SelectOption } from '@/components/select';
 import { TextInput } from '@/components/text-input';
 import { useGenders } from '@/hooks/use-genders';
 import { useRegisterPatient } from '@/hooks/use-register-patient';
+import { useTerminology } from '@/hooks/use-terminology';
 import { DEFAULT_COUNTRY, type Country } from '@/lib/countries';
+import { REFERRAL_SOURCES } from '@/lib/referral-sources';
 import { ms, s } from '@/lib/responsive';
 import { dobToBackend, patientSchema, type PatientFormValues } from '@/lib/schemas';
 import { colors, spacing, typography } from '@/theme';
@@ -30,6 +32,7 @@ export default function PatientRegisterScreen() {
   const router = useRouter();
   const { data: genders, isLoading: gendersLoading, isError: gendersError } = useGenders();
   const registerPatient = useRegisterPatient();
+  const t = useTerminology();
   const [serverError, setServerError] = useState<string | null>(null);
   const [successOpen, setSuccessOpen] = useState(false);
   const [savedName, setSavedName] = useState<string>('');
@@ -51,6 +54,8 @@ export default function PatientRegisterScreen() {
       phone: '',
       gender: '',
       allergy: '',
+      address: '',
+      referred_by: '',
     }),
     [],
   );
@@ -64,6 +69,11 @@ export default function PatientRegisterScreen() {
   const genderOptions: SelectOption<string>[] = useMemo(
     () => (genders ?? []).map((g) => ({ value: g.gen, label: g.gen })),
     [genders],
+  );
+
+  const referralOptions: SelectOption<string>[] = useMemo(
+    () => REFERRAL_SOURCES.map((r) => ({ value: r, label: r })),
+    [],
   );
 
   const goBack = () => {
@@ -85,6 +95,8 @@ export default function PatientRegisterScreen() {
       phone: `${country.dial}${localPhone}`,
       gender: values.gender || undefined,
       allergy: values.allergy?.trim() || undefined,
+      address: values.address?.trim() || undefined,
+      referred_by: values.referred_by || undefined,
       ...(force ? { force_create: true } : {}),
     };
 
@@ -100,7 +112,7 @@ export default function PatientRegisterScreen() {
   const handleResult = (result: RegisterPatientResponse, values: FormValues) => {
     if (result.status === 200) {
       const fullName = `${values.name.trim()} ${(values.family ?? '').trim()}`.trim();
-      setSavedName(fullName || 'The patient');
+      setSavedName(fullName || `The ${t.noun}`);
       reset(defaultValues);
       setSuccessOpen(true);
       return;
@@ -108,11 +120,11 @@ export default function PatientRegisterScreen() {
     if (result.status === 'duplicate') {
       const existing = result.existing_patient
         ? `${result.existing_patient.name} ${result.existing_patient.family}`.trim()
-        : 'an existing patient';
+        : `an existing ${t.noun}`;
       setDuplicatePending({ values, existing });
       return;
     }
-    setServerError(result.message || 'Could not register patient.');
+    setServerError(result.message || `Could not register ${t.noun}.`);
   };
 
   const confirmDuplicate = () => {
@@ -136,7 +148,7 @@ export default function PatientRegisterScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>New Registration</Text>
-          <Text style={styles.subtitle}>Register and onboard a new patient into the system.</Text>
+          <Text style={styles.subtitle}>{`Register and onboard a new ${t.noun} into the system.`}</Text>
         </View>
       </View>
 
@@ -240,6 +252,39 @@ export default function PatientRegisterScreen() {
 
         <Controller
           control={control}
+          name="address"
+          render={({ field, fieldState }) => (
+            <TextInput
+              label="Address (Optional)"
+              placeholder="Enter address"
+              autoCapitalize="sentences"
+              maxLength={255}
+              value={field.value ?? ''}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              returnKeyType="next"
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="referred_by"
+          render={({ field, fieldState }) => (
+            <Select<string>
+              label="Referred By (Optional)"
+              placeholder="Select source"
+              value={field.value || null}
+              options={referralOptions}
+              onChange={(v) => field.onChange(v ?? '')}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
           name="allergy"
           render={({ field, fieldState }) => (
             <TextInput
@@ -288,8 +333,8 @@ export default function PatientRegisterScreen() {
       <ConfirmDialog
         visible={successOpen}
         variant="success"
-        title="Patient Registered"
-        message={`${savedName} has been added to the patient list.`}
+        title={`${t.Noun} Registered`}
+        message={`${savedName} has been added to the ${t.noun} list.`}
         confirmLabel="Done"
         onConfirm={() => {
           setSuccessOpen(false);

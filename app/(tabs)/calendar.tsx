@@ -318,30 +318,35 @@ export default function CalendarScreen() {
       <Screen
         contentContainerStyle={[styles.container, { paddingBottom: safeBottomPadding }]}
         edges={['top']}>
-        {multiBranch ? (
-          <View style={styles.branchRow}>
-            <BranchSwitcher variant="chip" />
+        {/* Branch chip sits on the RIGHT of the date-nav row (not its own row)
+            so it no longer pushes the calendar down. The date stays centered;
+            the chip is absolutely positioned at the right edge. */}
+        <View style={styles.headerRow}>
+          <View style={styles.dateNav}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={view === 'Week' ? 'Previous week' : view === 'Month' ? 'Previous month' : 'Previous day'}
+              onPress={goPrev}
+              hitSlop={12}
+              style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
+              <Ionicons name="chevron-back" size={s(20)} color={colors.neutral[500]} />
+            </Pressable>
+            <Text style={[styles.dateText, isOnToday && styles.dateTextToday]}>{dateLabel}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={view === 'Week' ? 'Next week' : view === 'Month' ? 'Next month' : 'Next day'}
+              onPress={goNext}
+              hitSlop={12}
+              style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
+              <Ionicons name="chevron-forward" size={s(20)} color={colors.neutral[500]} />
+            </Pressable>
           </View>
-        ) : null}
-        <View style={styles.dateNav}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={view === 'Week' ? 'Previous week' : view === 'Month' ? 'Previous month' : 'Previous day'}
-          onPress={goPrev}
-          hitSlop={12}
-          style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
-          <Ionicons name="chevron-back" size={s(20)} color={colors.neutral[500]} />
-        </Pressable>
-        <Text style={[styles.dateText, isOnToday && styles.dateTextToday]}>{dateLabel}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={view === 'Week' ? 'Next week' : view === 'Month' ? 'Next month' : 'Next day'}
-          onPress={goNext}
-          hitSlop={12}
-          style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
-          <Ionicons name="chevron-forward" size={s(20)} color={colors.neutral[500]} />
-        </Pressable>
-      </View>
+          {multiBranch ? (
+            <View style={styles.branchChipRight}>
+              <BranchSwitcher variant="chip" />
+            </View>
+          ) : null}
+        </View>
 
       {!isOnToday ? (
         <Pressable
@@ -656,8 +661,17 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.lg,
   },
-  branchRow: {
-    alignItems: 'flex-end',
+  // Row that holds the centered date-nav with the branch chip pinned right.
+  headerRow: {
+    justifyContent: 'center',
+    minHeight: s(40),
+  },
+  branchChipRight: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
   },
   dateNav: {
     flexDirection: 'row',

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { Screen } from '@/components/screen';
 import { useBillDetail } from '@/hooks/use-bill-detail';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import { useActiveBillStore } from '@/store/active-bill';
 import { colors, spacing, typography } from '@/theme';
@@ -20,6 +21,7 @@ export default function BillDetailScreen() {
   const clear = useActiveBillStore((s) => s.clear);
 
   const { data, isLoading, isError, refetch, isRefetching } = useBillDetail(patientId);
+  const t = useTerminology();
 
   if (patientId === null) {
     return <Redirect href="/(tabs)/billing" />;
@@ -47,7 +49,7 @@ export default function BillDetailScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Bill Detail</Text>
-          <Text style={styles.subtitle}>{patientName || 'Patient'}</Text>
+          <Text style={styles.subtitle}>{patientName || t.Noun}</Text>
         </View>
       </View>
 
@@ -69,7 +71,7 @@ export default function BillDetailScreen() {
           </View>
           <Text style={styles.emptyHeading}>No outstanding balance</Text>
           <Text style={styles.emptyParagraph}>
-            {data?.message || 'This patient has no pending charges.'}
+            {data?.message || `This ${t.noun} has no pending charges.`}
           </Text>
         </View>
       ) : (

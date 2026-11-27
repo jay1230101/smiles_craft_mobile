@@ -18,7 +18,9 @@ import { PatientCard } from '@/components/patient-card';
 import { Screen } from '@/components/screen';
 import { useDeletePatient } from '@/hooks/use-delete-patient';
 import { usePatients } from '@/hooks/use-patients';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
+import type { Terminology } from '@/lib/terminology';
 import { useEditPatientStore } from '@/store/edit-patient';
 import { colors, spacing, typography } from '@/theme';
 import type { PatientListItem } from '@/types/patients';
@@ -29,6 +31,7 @@ const PARAGRAPH_COLOR = '#64748B';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const t = useTerminology();
   const bottomTabHeight = useBottomTabBarHeight();
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
   const [query, setQuery] = useState('');
@@ -93,15 +96,15 @@ export default function RegisterScreen() {
       // rather than removing anything, so tell the user why nothing happened.
       if (!result.ok) {
         Alert.alert(
-          'Unable to delete patient',
+          `Unable to delete ${t.noun}`,
           result.message ||
-            `${label || 'This patient'} has linked records and can’t be deleted.`,
+            `${label || `This ${t.noun}`} has linked records and can’t be deleted.`,
         );
       }
     } catch (err) {
       setPendingDelete(null);
       Alert.alert(
-        'Unable to delete patient',
+        `Unable to delete ${t.noun}`,
         err instanceof Error ? err.message : 'Please try again.',
       );
     }
@@ -122,7 +125,7 @@ export default function RegisterScreen() {
       <Screen
         contentContainerStyle={[styles.loadingContainer, { paddingBottom: safeBottomPadding }]}
         edges={['top']}>
-        <Text style={styles.errorText}>Couldn’t load patients.</Text>
+        <Text style={styles.errorText}>Couldn’t load {t.nouns}.</Text>
         <Pressable onPress={() => refetch()}>
           <Text style={styles.retryText}>Try again</Text>
         </Pressable>
@@ -133,7 +136,7 @@ export default function RegisterScreen() {
   // Only the "no patients yet" empty state for a genuinely empty clinic — a
   // search that matched nothing is handled by the list's empty component.
   if (!debouncedSearch && total === 0 && patients.length === 0) {
-    return <EmptyState onAdd={openForm} safeBottomPadding={safeBottomPadding} />;
+    return <EmptyState onAdd={openForm} safeBottomPadding={safeBottomPadding} terms={t} />;
   }
 
   return (
@@ -148,13 +151,13 @@ export default function RegisterScreen() {
         </Pressable>
 
         <View style={styles.headerText}>
-          <Text style={styles.title}>Patient Registration</Text>
-          <Text style={styles.subtitle}>{formatTotal(total)} Total Patients</Text>
+          <Text style={styles.title}>Registration</Text>
+          <Text style={styles.subtitle}>{formatTotal(total)} Registered</Text>
         </View>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Register new patient"
+          accessibilityLabel={`Register new ${t.noun}`}
           onPress={openForm}
           style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}>
           <Ionicons name="add" size={ms(24)} color="#FFFFFF" />
@@ -191,7 +194,7 @@ export default function RegisterScreen() {
         ItemSeparatorComponent={RowSeparator}
         ListEmptyComponent={
           <Text style={styles.noResults}>
-            {debouncedSearch ? `No patients match “${debouncedSearch}”.` : 'No patients.'}
+            {debouncedSearch ? `No ${t.nouns} match “${debouncedSearch}”.` : `No ${t.nouns}.`}
           </Text>
         }
         ListFooterComponent={
@@ -215,7 +218,7 @@ export default function RegisterScreen() {
       <ConfirmDialog
         visible={pendingDelete !== null}
         variant="danger"
-        title="Delete Patient"
+        title={`Delete ${t.Noun}`}
         message="Are you sure you want to continue? This action cannot be undone."
         cancelLabel="Cancel"
         confirmLabel="Delete"
@@ -230,9 +233,11 @@ export default function RegisterScreen() {
 function EmptyState({
   onAdd,
   safeBottomPadding,
+  terms,
 }: {
   onAdd: () => void;
   safeBottomPadding: number;
+  terms: Terminology;
 }) {
   return (
     <Screen
@@ -243,19 +248,19 @@ function EmptyState({
           <View style={styles.iconCircle}>
             <Ionicons name="people-outline" size={ms(48)} color={colors.primary[500]} />
           </View>
-          <Text style={styles.heading}>No Patients Yet</Text>
+          <Text style={styles.heading}>{`No ${terms.Nouns} Yet`}</Text>
           <Text style={styles.paragraph}>
-            Start building your patient database by registering your first patient. Add their details to get started.
+            {`Start building your ${terms.noun} database by registering your first ${terms.noun}. Add their details to get started.`}
           </Text>
         </View>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Register first patient"
+          accessibilityLabel={`Register first ${terms.noun}`}
           onPress={onAdd}
           style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}>
           <Ionicons name="person-add-outline" size={ms(20)} color="#FFFFFF" />
-          <Text style={styles.ctaLabel}>Register First Patient</Text>
+          <Text style={styles.ctaLabel}>{`Register First ${terms.Noun}`}</Text>
         </Pressable>
       </View>
     </Screen>

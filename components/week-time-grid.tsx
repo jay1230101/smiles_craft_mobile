@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useTerminology } from '@/hooks/use-terminology';
 import { deriveStatus, eventsForDate, formatEventTime, todayYMD } from '@/lib/appointments';
 import { ms, s, screenWidth } from '@/lib/responsive';
 import { colors, radius, spacing, typography } from '@/theme';
@@ -174,6 +175,7 @@ function DayColumn({
     () => computeDayGeometries(events, dayStartHour, slotPx, safeSlot),
     [events, dayStartHour, slotPx, safeSlot],
   );
+  const t = useTerminology();
 
   return (
     <View style={[styles.column, { width: COL_W, height: gridHeight }, isToday && styles.columnToday]}>
@@ -202,7 +204,7 @@ function DayColumn({
           <Pressable
             key={String(g.event.extendedProps?.mainId ?? g.event.id)}
             accessibilityRole="button"
-            accessibilityLabel={`Open appointment for ${fullName || 'patient'}`}
+            accessibilityLabel={`Open appointment for ${fullName || t.noun}`}
             onPress={() => onSelectEvent(g.event)}
             style={[
               styles.eventCard,

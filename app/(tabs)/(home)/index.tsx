@@ -25,7 +25,8 @@ import {
   summarize,
   todayYMD,
 } from '@/lib/appointments';
-import { formatLongDate } from '@/lib/greeting';
+import { formatShortDate } from '@/lib/greeting';
+import { ms } from '@/lib/responsive';
 import {
   DEMO_MODE,
   MOCK_APPOINTMENTS,
@@ -96,7 +97,7 @@ export default function HomeScreen() {
   const { dateLabel, today } = useMemo(() => {
     const now = new Date();
     return {
-      dateLabel: formatLongDate(now),
+      dateLabel: formatShortDate(now),
       today: todayYMD(now),
     };
   }, []);
@@ -142,15 +143,16 @@ export default function HomeScreen() {
 
   const displayName = (user?.user_name ?? '').trim();
   const isDoctor = user?.role === 'DOCTOR';
-  // Some backend user names already carry the honorific (e.g. "Dr. Sarah
-  // Mitchell"); prepend "Dr" only when it isn't already there so we never
-  // render "Hi Dr Dr. …" (mirrors the guard the Profile screen uses).
+  // Client: greet with the FIRST name only ("Hi Dr Ghina", no family). Strip
+  // any honorific already stored on the name, take the first word, then re-add
+  // "Dr" when the user is a doctor OR their stored name already carried it — so
+  // we neither drop an owner-dentist's title nor force one on a non-clinical
+  // role (e.g. a trainer), and never render "Hi Dr Dr. …".
   const alreadyHonorific = /^Dr\.?\s/i.test(displayName);
-  const greetingName = displayName
-    ? isDoctor && !alreadyHonorific
-      ? `Dr ${displayName}`
-      : displayName
-    : 'there';
+  const bareName = displayName.replace(/^Dr\.?\s+/i, '').trim();
+  const firstName = bareName.split(/\s+/)[0] ?? '';
+  const useHonorific = isDoctor || alreadyHonorific;
+  const greetingName = firstName ? (useHonorific ? `Dr ${firstName}` : firstName) : 'there';
   const showLoading = !DEMO_MODE && isLoading && !events;
   const showError = !DEMO_MODE && isError;
   const showEmpty = !DEMO_MODE && !showLoading && !showError && appointments.length === 0;
@@ -306,10 +308,14 @@ const styles = StyleSheet.create({
   greeting: {
     ...typography.title.large,
     fontFamily: 'Inter_700Bold',
+    fontSize: ms(20),
+    lineHeight: ms(26),
     color: colors.neutral[500],
   },
   dateLabel: {
-    ...typography.body.large,
+    ...typography.body.medium,
+    fontSize: ms(12),
+    lineHeight: ms(16),
     color: colors.text.secondary,
   },
   section: {

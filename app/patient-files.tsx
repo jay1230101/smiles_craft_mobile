@@ -24,6 +24,7 @@ import {
   usePatientDocuments,
   useUploadDocument,
 } from '@/hooks/use-documents';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { PatientDocument, PickedFile } from '@/types/documents';
@@ -60,9 +61,10 @@ function tooLargeMessage(file: PickedFile): string | null {
 
 export default function PatientFilesScreen() {
   const router = useRouter();
+  const t = useTerminology();
   const params = useLocalSearchParams<{ patientId?: string; patientName?: string }>();
   const patientId = params.patientId ? Number(params.patientId) : null;
-  const patientName = params.patientName ?? 'Patient';
+  const patientName = params.patientName ?? t.Noun;
 
   const { data, isLoading, isError, refetch, isRefetching } = usePatientDocuments(patientId);
   const upload = useUploadDocument(patientId ?? 0);
@@ -157,7 +159,7 @@ export default function PatientFilesScreen() {
   if (patientId == null) {
     return (
       <Screen contentContainerStyle={styles.center} edges={['top']}>
-        <Text style={styles.errorText}>No patient selected.</Text>
+        <Text style={styles.errorText}>{`No ${t.noun} selected.`}</Text>
       </Screen>
     );
   }
@@ -179,7 +181,7 @@ export default function PatientFilesScreen() {
           <Ionicons name="chevron-back" size={ms(20)} color={HEADING_COLOR} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Patient Files</Text>
+          <Text style={styles.title}>{`${t.Noun} Files`}</Text>
           <Text style={styles.subtitle} numberOfLines={1}>
             {patientName}
           </Text>

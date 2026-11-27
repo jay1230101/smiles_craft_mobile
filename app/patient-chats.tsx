@@ -15,6 +15,7 @@ import { Screen } from '@/components/screen';
 import { VoiceMessage } from '@/components/voice-message';
 import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
 import { usePatientChats } from '@/hooks/use-patient-chats';
+import { useTerminology } from '@/hooks/use-terminology';
 import { useChatUnreadStore } from '@/store/chat-unread';
 import { ms, s } from '@/lib/responsive';
 import { colors, spacing, typography } from '@/theme';
@@ -27,6 +28,7 @@ export default function PatientChatsScreen() {
   const router = useRouter();
   const { data: threads, isLoading, isError, refetch, isRefetching } = usePatientChats();
   const markSeen = useChatUnreadStore((s) => s.markSeen);
+  const t = useTerminology();
   const { can, firstAllowedTab } = useAuthorizedPages();
 
   // Pull the freshest history whenever this screen is looked at.
@@ -62,8 +64,8 @@ export default function PatientChatsScreen() {
           <Ionicons name="chevron-back" size={ms(20)} color={HEADING_COLOR} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Patient Chats</Text>
-          <Text style={styles.subtitle}>Messages patients sent — last 30 days</Text>
+          <Text style={styles.title}>{`${t.Noun} Chats`}</Text>
+          <Text style={styles.subtitle}>{`Messages ${t.nouns} sent — last 30 days`}</Text>
         </View>
       </View>
 
@@ -105,6 +107,7 @@ export default function PatientChatsScreen() {
 }
 
 function ThreadCard({ thread }: { thread: ChatThread }) {
+  const t = useTerminology();
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
@@ -113,7 +116,7 @@ function ThreadCard({ thread }: { thread: ChatThread }) {
         </View>
         <View style={styles.cardHeaderText}>
           <Text style={styles.patientName} numberOfLines={1}>
-            {thread.patient_name || 'A patient'}
+            {thread.patient_name || `A ${t.noun}`}
           </Text>
           <Text style={styles.patientPhone} numberOfLines={1}>
             {thread.patient_phone}

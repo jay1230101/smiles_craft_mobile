@@ -94,7 +94,6 @@ function PatientCardBase({ patient, onEdit, onDelete }: Props) {
             <DetailCell label="Age" value={age ? `${age} Years` : '—'} />
             <DetailCell label="Gender" value={patient.gender || '—'} />
             <DetailCell label="Phone" value={patient.phone || '—'} />
-            <DetailCell label="Clinician" value={patient.doctor_name || '—'} />
           </View>
 
           {patient.allergy ? (

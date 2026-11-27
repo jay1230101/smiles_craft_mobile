@@ -18,6 +18,7 @@ import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useCreateAppointment } from '@/hooks/use-create-appointment';
 import { useMappedDoctors } from '@/hooks/use-mapped-doctors';
 import { useSearchPatients } from '@/hooks/use-search-patients';
+import { useTerminology } from '@/hooks/use-terminology';
 import { formatDoctorName } from '@/lib/appointments';
 import { mappedDoctorDisplayName } from '@/types/doctors';
 import {
@@ -82,6 +83,7 @@ export default function AppointmentNewScreen() {
   const clearPrefill = useNewAppointmentStore((s) => s.clear);
   const createAppointment = useCreateAppointment();
   const { data: doctors, isLoading: doctorsLoading, isError: doctorsError } = useMappedDoctors();
+  const t = useTerminology();
 
   const [selectedPatient, setSelectedPatient] = useState<PatientListItem | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -206,7 +208,7 @@ export default function AppointmentNewScreen() {
     }
 
     if (!selectedPatient) {
-      setPatientError('Search and select a patient first');
+      setPatientError(`Search and select a ${t.noun} first`);
       return;
     }
 
@@ -257,7 +259,7 @@ export default function AppointmentNewScreen() {
       } else if (res.status === 'unavailable') {
         setServerError(
           res.message?.toLowerCase().includes('patient not registered')
-            ? 'This patient is not registered. Open Register Patient first.'
+            ? `This ${t.noun} is not registered. Open New Registration first.`
             : res.message || 'This time slot is unavailable.',
         );
       } else {
@@ -289,7 +291,7 @@ export default function AppointmentNewScreen() {
         <View style={styles.headerText}>
           <Text style={styles.title}>New appointment</Text>
           <Text style={styles.subtitle}>
-            {fullName || 'Search a patient, then pick a time'}
+            {fullName || `Search a ${t.noun}, then pick a time`}
           </Text>
         </View>
       </View>
@@ -307,15 +309,15 @@ export default function AppointmentNewScreen() {
       <View style={styles.topActions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Register a new patient"
+          accessibilityLabel={`Register a new ${t.noun}`}
           onPress={goToRegister}
           style={({ pressed }) => [styles.registerLink, pressed && styles.pressed]}>
           <Ionicons name="add-circle-outline" size={ms(18)} color={colors.primary[500]} />
-          <Text style={styles.registerLinkText}>Register Patient</Text>
+          <Text style={styles.registerLinkText}>New Registration</Text>
         </Pressable>
         <TextInput
           containerStyle={styles.searchInput}
-          placeholder="Search Patients ..."
+          placeholder={`Search ${t.Noun} ...`}
           value={searchTerm}
           onChangeText={setSearchTerm}
           autoCorrect={false}
@@ -330,7 +332,7 @@ export default function AppointmentNewScreen() {
               <ActivityIndicator color={colors.primary[500]} />
             </View>
           ) : (searchResults ?? []).length === 0 ? (
-            <Text style={styles.resultsEmpty}>No patients matched.</Text>
+            <Text style={styles.resultsEmpty}>No {t.nouns} matched.</Text>
           ) : (
             // Render ALL matches (the page itself scrolls). The old
             // `.slice(0, 6)` silently dropped the 7th+ match, so a common name
@@ -362,11 +364,11 @@ export default function AppointmentNewScreen() {
 
       <View style={styles.patientBlock}>
         <View style={styles.patientHeadRow}>
-          <Text style={styles.sectionLabel}>Patient</Text>
+          <Text style={styles.sectionLabel}>{t.Noun}</Text>
           {selectedPatient ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Change selected patient"
+              accessibilityLabel={`Change selected ${t.noun}`}
               onPress={() => setSelectedPatient(null)}
               style={({ pressed }) => [styles.swapBadge, pressed && styles.pressed]}>
               <Ionicons name="swap-horizontal" size={ms(14)} color={colors.primary[500]} />
@@ -393,7 +395,7 @@ export default function AppointmentNewScreen() {
           <View style={styles.patientEmpty}>
             <Ionicons name="person-add-outline" size={ms(20)} color={SUBTITLE_COLOR} />
             <Text style={styles.patientEmptyText}>
-              Search above to pick the patient for this appointment.
+              Search above to pick the {t.noun} for this appointment.
             </Text>
           </View>
         )}
@@ -454,8 +456,8 @@ export default function AppointmentNewScreen() {
 
         {isClinicianLocked ? (
           <ReadOnlyField
-            label="Clinician *"
-            value={lockedDoctorName || 'Clinician'}
+            label={`${t.Pro} *`}
+            value={lockedDoctorName || t.Pro}
           />
         ) : (
           <Controller
@@ -463,8 +465,8 @@ export default function AppointmentNewScreen() {
             name="doctorId"
             render={({ field, fieldState }) => (
               <Select<number>
-                label="Clinician *"
-                placeholder="Pick a clinician"
+                label={`${t.Pro} *`}
+                placeholder={`Pick a ${t.pro}`}
                 value={field.value || null}
                 options={doctorOptions}
                 onChange={(v) => field.onChange(v)}
@@ -472,8 +474,8 @@ export default function AppointmentNewScreen() {
                 loading={doctorsLoading}
                 emptyMessage={
                   doctorsError
-                    ? 'Could not load clinicians. Please retry.'
-                    : 'No clinicians mapped to clinics yet. Open Admin → Map Clinics on the web.'
+                    ? `Could not load ${t.pro}s. Please retry.`
+                    : `No ${t.pro}s mapped to clinics yet. Open Admin → Map Clinics on the web.`
                 }
               />
             )}
@@ -537,7 +539,7 @@ export default function AppointmentNewScreen() {
         visible={successOpen}
         variant="success"
         title="Appointment Booked"
-        message={`${fullName || 'The appointment'} is on the calendar. Time and clinician are saved.`}
+        message={`${fullName || 'The appointment'} is on the calendar. Time and ${t.pro} are saved.`}
         confirmLabel="Done"
         onConfirm={() => {
           setSuccessOpen(false);

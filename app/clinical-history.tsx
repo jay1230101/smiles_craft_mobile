@@ -3,6 +3,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
+import { useTerminology } from '@/hooks/use-terminology';
 import { useVisitsHistory } from '@/hooks/use-visits-history';
 import { formatDoctorName } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
@@ -17,6 +18,7 @@ export default function ClinicalHistoryScreen() {
   const router = useRouter();
   const event = useActiveAppointmentStore((s) => s.event);
   const clearEvent = useActiveAppointmentStore((s) => s.clear);
+  const t = useTerminology();
 
   if (!event) {
     return <Redirect href="/(tabs)/calendar" />;
@@ -43,7 +45,7 @@ export default function ClinicalHistoryScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Clinical History</Text>
-          <Text style={styles.subtitle}>{fullName || 'Patient'}</Text>
+          <Text style={styles.subtitle}>{fullName || t.Noun}</Text>
           {medicalHistory ? (
             <Text style={styles.medicalHistory} numberOfLines={2}>
               {medicalHistory}
@@ -59,6 +61,7 @@ export default function ClinicalHistoryScreen() {
 
 function VisitsTab({ patientId }: { patientId: number }) {
   const { data, isLoading, isError, error } = useVisitsHistory(patientId);
+  const t = useTerminology();
 
   if (isLoading) {
     return (
@@ -73,7 +76,7 @@ function VisitsTab({ patientId }: { patientId: number }) {
     );
   }
   if (!data || data.length === 0) {
-    return <Text style={styles.emptyText}>No past visits for this patient.</Text>;
+    return <Text style={styles.emptyText}>{`No past visits for this ${t.noun}.`}</Text>;
   }
   return (
     <View style={styles.list}>

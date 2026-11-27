@@ -7,6 +7,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 
 import { Screen } from '@/components/screen';
 import { useClinicInfo } from '@/hooks/use-clinic-info';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import { useActiveBillStore } from '@/store/active-bill';
 import { colors, spacing, typography } from '@/theme';
@@ -23,6 +24,7 @@ export default function ReceiptScreen() {
   // Title the receipt with the actual clinic name (e.g. "Hamdan Clinic"),
   // not the SaaS product name. Falls back to "Smiles Craft" until it loads.
   const clinicName = useClinicInfo().data?.clinicName ?? 'Smiles Craft';
+  const t = useTerminology();
 
   if (!receipt) {
     return <Redirect href="/(tabs)/billing" />;
@@ -36,7 +38,7 @@ export default function ReceiptScreen() {
   const share = async () => {
     setSharing(true);
     try {
-      const html = renderReceiptHtml(receipt, clinicName);
+      const html = renderReceiptHtml(receipt, clinicName, t.Noun);
       const { uri } = await Print.printToFileAsync({ html });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
@@ -82,8 +84,8 @@ export default function ReceiptScreen() {
           <Text style={styles.metaValue}>{formatDate(receipt.date)}</Text>
         </View>
         <View style={styles.metaRow}>
-          <Text style={styles.metaLabel}>Patient</Text>
-          <Text style={styles.metaValue}>{patientFullName || 'Patient'}</Text>
+          <Text style={styles.metaLabel}>{t.Noun}</Text>
+          <Text style={styles.metaValue}>{patientFullName || t.Noun}</Text>
         </View>
         {receipt.doctor ? (
           <View style={styles.metaRow}>
@@ -208,10 +210,10 @@ function formatDate(iso: string): string {
 // Inline HTML template rendered by expo-print into a PDF. Kept simple and
 // dependency-free so it prints cleanly across iOS and Android print
 // pipelines without needing custom fonts.
-function renderReceiptHtml(receipt: BillReceiptData, clinicName: string): string {
+function renderReceiptHtml(receipt: BillReceiptData, clinicName: string, patientNoun: string): string {
   const c = receipt.currency;
   const clinic = escapeHtml(clinicName || 'Smiles Craft');
-  const patientName = `${receipt.patient.name} ${receipt.patient.family}`.trim() || 'Patient';
+  const patientName = `${receipt.patient.name} ${receipt.patient.family}`.trim() || patientNoun;
   const rows = receipt.lineItems
     .map(
       (it) => `
@@ -263,7 +265,7 @@ function renderReceiptHtml(receipt: BillReceiptData, clinicName: string): string
 
         <div class="meta"><strong>Receipt #</strong> ${escapeHtml(receipt.receiptNumber)}</div>
         <div class="meta"><strong>Date</strong> ${escapeHtml(formatDate(receipt.date))}</div>
-        <div class="meta"><strong>Patient</strong> ${escapeHtml(patientName)}</div>
+        <div class="meta"><strong>${escapeHtml(patientNoun)}</strong> ${escapeHtml(patientName)}</div>
         ${receipt.doctor ? `<div class="meta"><strong>Doctor</strong> ${escapeHtml(receipt.doctor)}</div>` : ''}
         <div class="meta"><strong>Payment method</strong> ${formatMethod(receipt.paymentMethod)}</div>
 

@@ -8,6 +8,7 @@ import { BranchSwitcher } from '@/components/branch-switcher';
 import { Screen } from '@/components/screen';
 import { SearchInput } from '@/components/search-input';
 import { useCurrentBills } from '@/hooks/use-current-bills';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import { useActiveBillStore } from '@/store/active-bill';
 import { useBranchStore } from '@/store/branch';
@@ -25,6 +26,7 @@ export default function BillingScreen() {
   const setPatient = useActiveBillStore((s) => s.setPatient);
   const [query, setQuery] = useState('');
   const multiBranch = useBranchStore((s) => s.locations.length > 1);
+  const t = useTerminology();
 
   // Collecting a payment discharges the patient, but that discharge emits no
   // clinic-room socket event (the web removes the row from its own local state
@@ -81,13 +83,13 @@ export default function BillingScreen() {
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.title}>Billing</Text>
-          <Text style={styles.subtitle}>{formatTotal(total)} patients with pending charges today</Text>
+          <Text style={styles.subtitle}>{formatTotal(total)} {t.nouns} with pending charges today</Text>
         </View>
         {multiBranch ? <BranchSwitcher variant="chip" /> : null}
       </View>
 
       <SearchInput
-        placeholder="Search patient…"
+        placeholder={`Search ${t.noun}…`}
         value={query}
         onChangeText={setQuery}
       />
@@ -95,12 +97,12 @@ export default function BillingScreen() {
       <View style={styles.quickActions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Outstanding by patient name"
+          accessibilityLabel={`Outstanding by ${t.noun} name`}
           onPress={() => router.push('/outstanding-by-patient' as never)}
           style={({ pressed }) => [styles.quickAction, pressed && styles.rowPressed]}>
           <Ionicons name="person-circle-outline" size={ms(20)} color={colors.primary[500]} />
           <Text style={styles.quickActionLabel} numberOfLines={1}>
-            Outstanding by patient
+            {`Outstanding by ${t.noun}`}
           </Text>
         </Pressable>
         <Pressable
@@ -122,11 +124,11 @@ export default function BillingScreen() {
           </View>
           <Text style={styles.emptyHeading}>All caught up</Text>
           <Text style={styles.emptyParagraph}>
-            No patients have outstanding charges today.
+            No {t.nouns} have outstanding charges today.
           </Text>
         </View>
       ) : filtered.length === 0 ? (
-        <Text style={styles.noResults}>No patients match “{query}”.</Text>
+        <Text style={styles.noResults}>No {t.nouns} match “{query}”.</Text>
       ) : (
         <View style={styles.list}>
           {filtered.map((p) => (

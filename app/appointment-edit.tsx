@@ -16,6 +16,7 @@ import { TimeField } from '@/components/time-field';
 import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useDeleteAppointment } from '@/hooks/use-delete-appointment';
 import { useSearchPatients } from '@/hooks/use-search-patients';
+import { useTerminology } from '@/hooks/use-terminology';
 import { useUpdateAppointment } from '@/hooks/use-update-appointment';
 import {
   APPOINTMENT_MAX_DATE,
@@ -181,6 +182,7 @@ function EditForm({
   }, [searchTerm]);
 
   const { data: searchResults, isFetching: searchLoading } = useSearchPatients(debouncedTerm);
+  const t = useTerminology();
 
   const goBack = () => {
     clearEvent();
@@ -287,22 +289,22 @@ function EditForm({
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Edit appointment</Text>
-          <Text style={styles.subtitle}>{fullName || 'Patient'}</Text>
+          <Text style={styles.subtitle}>{fullName || t.Noun}</Text>
         </View>
       </View>
 
       <View style={styles.topActions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Register a new patient"
+          accessibilityLabel={`Register a new ${t.noun}`}
           onPress={goToRegister}
           style={({ pressed }) => [styles.registerLink, pressed && styles.pressed]}>
           <Ionicons name="add-circle-outline" size={ms(18)} color={colors.primary[500]} />
-          <Text style={styles.registerLinkText}>Register Patient</Text>
+          <Text style={styles.registerLinkText}>New Registration</Text>
         </Pressable>
         <TextInput
           containerStyle={styles.searchInput}
-          placeholder="Search Patients ..."
+          placeholder={`Search ${t.Noun} ...`}
           value={searchTerm}
           onChangeText={setSearchTerm}
           autoCorrect={false}
@@ -317,7 +319,7 @@ function EditForm({
               <ActivityIndicator color={colors.primary[500]} />
             </View>
           ) : (searchResults ?? []).length === 0 ? (
-            <Text style={styles.resultsEmpty}>No patients matched.</Text>
+            <Text style={styles.resultsEmpty}>No {t.nouns} matched.</Text>
           ) : (
             // Render ALL matches (the page itself scrolls). The old
             // `.slice(0, 6)` silently dropped the 7th+ match, so a common name
@@ -349,11 +351,11 @@ function EditForm({
 
       <View style={styles.patientBlock}>
         <View style={styles.patientHeadRow}>
-          <Text style={styles.sectionLabel}>Patient</Text>
+          <Text style={styles.sectionLabel}>{t.Noun}</Text>
           {swappedPatient ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Undo patient swap"
+              accessibilityLabel={`Undo ${t.noun} swap`}
               onPress={handleClearSwap}
               style={({ pressed }) => [styles.swapBadge, pressed && styles.pressed]}>
               <Ionicons name="swap-horizontal" size={ms(14)} color={colors.primary[500]} />

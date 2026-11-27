@@ -7,6 +7,7 @@ import { Screen } from '@/components/screen';
 import { SearchInput } from '@/components/search-input';
 import { usePatientBilling } from '@/hooks/use-patient-billing';
 import { useSearchPatients } from '@/hooks/use-search-patients';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import { useActiveBillStore } from '@/store/active-bill';
 import { colors, spacing, typography } from '@/theme';
@@ -19,6 +20,7 @@ const SUBTITLE_COLOR = '#64748B';
 export default function OutstandingByPatientScreen() {
   const router = useRouter();
   const setActiveBillPatient = useActiveBillStore((s) => s.setPatient);
+  const t = useTerminology();
 
   const [term, setTerm] = useState('');
   const [debouncedTerm, setDebouncedTerm] = useState('');
@@ -82,11 +84,11 @@ export default function OutstandingByPatientScreen() {
           <Ionicons name="chevron-back" size={s(20)} color={HEADING_COLOR} />
         </Pressable>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Outstanding by Patient</Text>
+          <Text style={styles.title}>{`Outstanding by ${t.Noun}`}</Text>
           <Text style={styles.subtitle}>
             {selectedPatient
               ? `${selectedPatient.name} ${selectedPatient.family ?? ''}`.trim()
-              : 'Search a patient to see their billing history'}
+              : `Search a ${t.noun} to see their billing history`}
           </Text>
         </View>
       </View>
@@ -94,11 +96,11 @@ export default function OutstandingByPatientScreen() {
       {selectedPatient ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Search a different patient"
+          accessibilityLabel={`Search a different ${t.noun}`}
           onPress={clearPatient}
           style={({ pressed }) => [styles.switchPatientBtn, pressed && styles.pressed]}>
           <Ionicons name="swap-horizontal-outline" size={ms(16)} color={colors.primary[500]} />
-          <Text style={styles.switchPatientLabel}>Search a different patient</Text>
+          <Text style={styles.switchPatientLabel}>{`Search a different ${t.noun}`}</Text>
         </Pressable>
       ) : (
         <>
@@ -141,13 +143,14 @@ function SearchResults({
   results: PatientListItem[];
   onPick: (p: PatientListItem) => void;
 }) {
+  const t = useTerminology();
   const trimmed = term.trim();
   if (trimmed.length < 2) {
     return (
       <View style={styles.hintBlock}>
         <Ionicons name="search-outline" size={ms(20)} color={SUBTITLE_COLOR} />
         <Text style={styles.hintText}>
-          Type at least 2 characters to search the patient registry.
+          {`Type at least 2 characters to search the ${t.noun} registry.`}
         </Text>
       </View>
     );
@@ -163,7 +166,7 @@ function SearchResults({
     return (
       <View style={styles.hintBlock}>
         <Ionicons name="alert-circle-outline" size={ms(20)} color={SUBTITLE_COLOR} />
-        <Text style={styles.hintText}>No patients match “{trimmed}”.</Text>
+        <Text style={styles.hintText}>No {t.nouns} match “{trimmed}”.</Text>
       </View>
     );
   }
@@ -213,6 +216,7 @@ function PatientBillingBody({
   totalOutstanding: number;
   onCollect: () => void;
 }) {
+  const t = useTerminology();
   if (isLoading) {
     return (
       <View style={styles.center}>
@@ -223,7 +227,7 @@ function PatientBillingBody({
   if (isError) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorText}>Couldn’t load billing for this patient.</Text>
+        <Text style={styles.errorText}>{`Couldn’t load billing for this ${t.noun}.`}</Text>
       </View>
     );
   }
@@ -233,7 +237,7 @@ function PatientBillingBody({
         <Ionicons name="receipt-outline" size={ms(36)} color={SUBTITLE_COLOR} />
         <Text style={styles.emptyTitle}>No Outstanding Balance</Text>
         <Text style={styles.emptyBody}>
-          This patient has no outstanding balance.
+          {`This ${t.noun} has no outstanding balance.`}
         </Text>
       </View>
     );
@@ -256,7 +260,7 @@ function PatientBillingBody({
       {outstanding.length > 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Collect payment for this patient"
+          accessibilityLabel={`Collect payment for this ${t.noun}`}
           onPress={onCollect}
           style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
           <Ionicons name="cash-outline" size={ms(18)} color="#FFFFFF" />

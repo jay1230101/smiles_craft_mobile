@@ -35,6 +35,13 @@ export const endpoints = {
     list: '/clinic_doctors',
     mapped: '/getc_mapped',
   },
+  specialties: {
+    // Merged specialty flags for the logged-in user's clinic. We read
+    // `show_trainer` to flip "Patient" wording to "Client" (and "Clinician"
+    // to "Trainer") for non-clinical specialties, exactly as the web booking
+    // dialog does. 404s when no specialty is set (treated as clinical).
+    flags: '/getSpecialties',
+  },
   patients: {
     list: '/registeredPatients',
     search: '/search-patient',
