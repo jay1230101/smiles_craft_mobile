@@ -1,5 +1,12 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import { useTerminology } from '@/hooks/use-terminology';
 import { deriveStatus, eventsForDate, formatEventTime, todayYMD } from '@/lib/appointments';
@@ -11,9 +18,16 @@ import type { BackendEvent } from '@/types/appointments';
 // gutter) with seven day columns that scroll horizontally, so each column stays
 // wide enough to read on a phone instead of being squeezed to fit all seven on
 // screen. Events are positioned by start time and sized by duration, and are
-// color-coded by status exactly like the Day timeline. Tapping an event opens
-// its popover; tapping a day header or an empty column drills into the Day view
-// for that date (where booking and drag-to-reschedule live).
+// color-coded by status exactly like the Day timeline.
+//
+// Interactions (client feedback 2026-11-27):
+//  - Tap an event      → open its popover.
+//  - Long-press + drag → reschedule: vertical moves the time, horizontal moves
+//    the appointment to another day's column (snaps to the column). On drop the
+//    same confirm-and-reschedule flow the Day timeline uses fires.
+//  - Tap an empty slot → open the booking screen directly for that day + time
+//    (one tap instead of drilling into Day view first).
+//  - Tap a day header  → drill into the Day view for that date (to review it).
 
 const HOUR_HEIGHT = s(52);
 const GUTTER_W = s(46);
@@ -21,6 +35,9 @@ const HEADER_H = s(48);
 const MIN_SLOT_PX = s(30);
 // Aim for roughly three readable day columns on screen; the rest scroll in.
 const COL_W = Math.max(s(112), Math.floor((screenWidth - GUTTER_W) / 3.2));
+// Hold duration before an event card enters drag mode. Matches the Day
+// timeline so the press-and-hold-to-drag gesture feels identical across views.
+const LONG_PRESS_MS = 250;
 
 type Props = {
   events: BackendEvent[];
@@ -29,8 +46,14 @@ type Props = {
   dayEndHour: number;
   slotMinutes: number;
   onSelectEvent: (event: BackendEvent) => void;
-  // Drill into the Day view for a given date (day-header tap / empty-area tap).
+  // Drill into the Day view for a given date (day-header tap).
   onOpenDay: (date: Date) => void;
+  // Open the booking screen directly for a tapped empty slot. hourFloat is the
+  // slot start expressed as hours-since-midnight (8.0, 8.5, …).
+  onBookSlot: (date: Date, hourFloat: number) => void;
+  // Confirm + reschedule after a drag-drop. newStart carries both the new day
+  // and the new time, so a cross-day move is just a different date here.
+  onReschedule: (event: BackendEvent, newStart: Date) => void;
 };
 
 type DayGeometry = {
@@ -51,6 +74,8 @@ export function WeekTimeGrid({
   slotMinutes,
   onSelectEvent,
   onOpenDay,
+  onBookSlot,
+  onReschedule,
 }: Props) {
   const safeSlot = slotMinutes > 0 ? slotMinutes : 60;
   const slotPx = Math.max(MIN_SLOT_PX, (HOUR_HEIGHT * safeSlot) / 60);
@@ -138,7 +163,8 @@ export function WeekTimeGrid({
                 dayStartHour={dayStartHour}
                 safeSlot={safeSlot}
                 onSelectEvent={onSelectEvent}
-                onOpenDay={onOpenDay}
+                onBookSlot={onBookSlot}
+                onReschedule={onReschedule}
               />
             ))}
           </View>
@@ -158,7 +184,8 @@ function DayColumn({
   dayStartHour,
   safeSlot,
   onSelectEvent,
-  onOpenDay,
+  onBookSlot,
+  onReschedule,
 }: {
   date: Date;
   isToday: boolean;
@@ -169,7 +196,8 @@ function DayColumn({
   dayStartHour: number;
   safeSlot: number;
   onSelectEvent: (event: BackendEvent) => void;
-  onOpenDay: (date: Date) => void;
+  onBookSlot: (date: Date, hourFloat: number) => void;
+  onReschedule: (event: BackendEvent, newStart: Date) => void;
 }) {
   const geometries = useMemo(
     () => computeDayGeometries(events, dayStartHour, slotPx, safeSlot),
@@ -179,13 +207,19 @@ function DayColumn({
 
   return (
     <View style={[styles.column, { width: COL_W, height: gridHeight }, isToday && styles.columnToday]}>
-      {/* Background tap → drill into this day. Sits behind the event cards so
-          an event tap still wins. */}
+      {/* Background tap → book directly at the tapped slot on this day. Sits
+          behind the event cards so an event tap/drag still wins. */}
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
-        accessibilityLabel={`Open ${date.toDateString()}`}
-        onPress={() => onOpenDay(date)}
+        accessibilityLabel={`Book an appointment on ${date.toDateString()}`}
+        onPress={(e) => {
+          const y = e.nativeEvent.locationY;
+          const minutesFromStart = (y / slotPx) * safeSlot;
+          const snapped = Math.max(0, Math.floor(minutesFromStart / safeSlot) * safeSlot);
+          const hourFloat = (dayStartHour * 60 + snapped) / 60;
+          onBookSlot(date, hourFloat);
+        }}
       />
       {slots.map((m, i) => (
         <View
@@ -194,41 +228,158 @@ function DayColumn({
           style={[styles.hourLine, { top: i * slotPx }, m % 60 !== 0 && styles.hourLineMinor]}
         />
       ))}
-      {geometries.map((g) => {
-        const palette = paletteForStatus(deriveStatus(g.event));
-        const colSlot = 100 / g.columns;
-        const widthPct = colSlot - 2;
-        const leftPct = g.column * colSlot;
-        const fullName = `${(g.event.name ?? '').trim()} ${(g.event.family ?? '').trim()}`.trim();
-        return (
-          <Pressable
-            key={String(g.event.extendedProps?.mainId ?? g.event.id)}
-            accessibilityRole="button"
-            accessibilityLabel={`Open appointment for ${fullName || t.noun}`}
-            onPress={() => onSelectEvent(g.event)}
-            style={[
-              styles.eventCard,
-              {
-                top: g.top,
-                height: g.height,
-                left: `${leftPct}%`,
-                width: `${widthPct}%`,
-                backgroundColor: palette.bg,
-                borderLeftColor: palette.border,
-              },
-            ]}>
-            <Text style={styles.eventName} numberOfLines={g.height >= s(34) ? 2 : 1}>
-              {fullName || 'Unknown'}
-            </Text>
-            {g.height >= s(42) ? (
-              <Text style={styles.eventTime} numberOfLines={1}>
-                {formatEventTime(g.event.start)}
-              </Text>
-            ) : null}
-          </Pressable>
-        );
-      })}
+      {geometries.map((g) => (
+        <WeekEventCard
+          key={String(g.event.extendedProps?.mainId ?? g.event.id)}
+          geometry={g}
+          date={date}
+          gridHeight={gridHeight}
+          slotPx={slotPx}
+          dayStartHour={dayStartHour}
+          safeSlot={safeSlot}
+          noun={t.noun}
+          onTap={() => onSelectEvent(g.event)}
+          onReschedule={onReschedule}
+        />
+      ))}
     </View>
+  );
+}
+
+function WeekEventCard({
+  geometry,
+  date,
+  gridHeight,
+  slotPx,
+  dayStartHour,
+  safeSlot,
+  noun,
+  onTap,
+  onReschedule,
+}: {
+  geometry: DayGeometry;
+  date: Date;
+  gridHeight: number;
+  slotPx: number;
+  dayStartHour: number;
+  safeSlot: number;
+  noun: string;
+  onTap: () => void;
+  onReschedule: (event: BackendEvent, newStart: Date) => void;
+}) {
+  const { event, top, height, column, columns } = geometry;
+  const colSlot = 100 / columns;
+  const widthPct = colSlot - 2;
+  const leftPct = column * colSlot;
+  const pxPerMinute = slotPx / safeSlot;
+  const isCancelled = deriveStatus(event) === 'cancelled';
+
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const isDragging = useSharedValue(0);
+
+  // Worklet-safe: translate the finger offset into a new day + snapped time,
+  // clamp inside the week window and the day's hours, and bail if the card was
+  // dropped back where it started. The new day comes from how many column
+  // widths the finger travelled horizontally; the new time from the vertical
+  // offset snapped to the clinic's slot grid.
+  const finishDrag = (dx: number, dy: number) => {
+    const rawTop = top + dy;
+    const clampedTop = Math.max(0, Math.min(rawTop, gridHeight - height));
+    const minutesFromDayStart = clampedTop / pxPerMinute;
+    const snapped = Math.round(minutesFromDayStart / safeSlot) * safeSlot;
+    const totalMins = dayStartHour * 60 + snapped;
+
+    const weekStart = startOfWeekMonday(date);
+    const currentIndex = Math.round((date.getTime() - weekStart.getTime()) / 86400000);
+    const deltaCols = Math.round(dx / COL_W);
+    const newIndex = Math.max(0, Math.min(6, currentIndex + deltaCols));
+    const newDate = addDays(weekStart, newIndex);
+
+    const newStart = new Date(newDate);
+    newStart.setHours(Math.floor(totalMins / 60), totalMins % 60, 0, 0);
+
+    const orig = new Date(event.start);
+    if (!isNaN(orig.getTime()) && newStart.getTime() === orig.getTime()) return;
+    onReschedule(event, newStart);
+  };
+
+  const panGesture = Gesture.Pan()
+    .enabled(!isCancelled)
+    .activateAfterLongPress(LONG_PRESS_MS)
+    .shouldCancelWhenOutside(false)
+    .onStart(() => {
+      isDragging.value = 1;
+    })
+    .onUpdate((e) => {
+      translateX.value = e.translationX;
+      translateY.value = e.translationY;
+    })
+    .onEnd((e) => {
+      runOnJS(finishDrag)(e.translationX, e.translationY);
+      translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+      translateY.value = withSpring(0, { damping: 18, stiffness: 220 });
+      isDragging.value = 0;
+    })
+    .onFinalize(() => {
+      // Defensive: reset if onEnd didn't fire (gesture cancelled).
+      translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+      translateY.value = withSpring(0, { damping: 18, stiffness: 220 });
+      isDragging.value = 0;
+    });
+
+  const tapGesture = Gesture.Tap()
+    .maxDuration(LONG_PRESS_MS - 20)
+    .onEnd(() => {
+      runOnJS(onTap)();
+    });
+
+  const composed = Gesture.Exclusive(panGesture, tapGesture);
+
+  const animStyle = useAnimatedStyle(() => {
+    const dragging = isDragging.value === 1;
+    return {
+      transform: [
+        { translateX: translateX.value },
+        { translateY: translateY.value },
+        { scale: withSpring(dragging ? 1.05 : 1, { damping: 18, stiffness: 240 }) },
+      ],
+      shadowOpacity: withSpring(dragging ? 0.3 : 0, { damping: 18 }),
+      elevation: dragging ? 16 : 0,
+      zIndex: dragging ? 1000 : 1,
+    };
+  });
+
+  const palette = paletteForStatus(deriveStatus(event));
+  const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
+
+  return (
+    <GestureDetector gesture={composed}>
+      <Animated.View
+        accessibilityRole="button"
+        accessibilityLabel={`Open appointment for ${fullName || noun}`}
+        style={[
+          styles.eventCard,
+          {
+            top,
+            height,
+            left: `${leftPct}%`,
+            width: `${widthPct}%`,
+            backgroundColor: palette.bg,
+            borderLeftColor: palette.border,
+          },
+          animStyle,
+        ]}>
+        <Text style={styles.eventName} numberOfLines={height >= s(34) ? 2 : 1}>
+          {fullName || 'Unknown'}
+        </Text>
+        {height >= s(42) ? (
+          <Text style={styles.eventTime} numberOfLines={1}>
+            {formatEventTime(event.start)}
+          </Text>
+        ) : null}
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -419,6 +570,9 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: spacing.xs,
     overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
   },
   eventName: {
     ...typography.body.small,

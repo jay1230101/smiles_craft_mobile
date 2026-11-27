@@ -115,7 +115,10 @@ export default function CalendarScreen() {
     [mappedDoctors],
   );
 
-  const openNewAppointment = (hourFloatOverride?: number) => {
+  // dateOverride lets a Week-view empty-slot tap book straight onto the tapped
+  // day without first switching selectedDate (which is async) — one tap to book.
+  const openNewAppointment = (hourFloatOverride?: number, dateOverride?: Date) => {
+    const baseDate = dateOverride ?? selectedDate;
     const doctor: MappedDoctor | null =
       selectedDoctorId != null
         ? (mappedDoctors ?? []).find((d) => d.id === selectedDoctorId) ?? null
@@ -126,9 +129,9 @@ export default function CalendarScreen() {
     // the calendar grid the user just tapped (e.g. 30-min slots → 09:30, 10:00).
     const startMin = Math.floor((hourFloat * 60) / slotMinutes) * slotMinutes;
     const endMin = startMin + slotMinutes;
-    const dd = String(selectedDate.getDate()).padStart(2, '0');
-    const mm = String(selectedDate.getMonth() + 1).padStart(2, '0');
-    const yyyy = selectedDate.getFullYear();
+    const dd = String(baseDate.getDate()).padStart(2, '0');
+    const mm = String(baseDate.getMonth() + 1).padStart(2, '0');
+    const yyyy = baseDate.getFullYear();
     const toHhMm = (m: number) =>
       `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     setNewAppointmentPrefill({
@@ -175,8 +178,17 @@ export default function CalendarScreen() {
     if (isNaN(originalStart.getTime()) || isNaN(originalEnd.getTime())) return;
     const durationMs = originalEnd.getTime() - originalStart.getTime();
     const newEnd = new Date(newStart.getTime() + durationMs);
+    // A Week-view drag can move the appointment to another day, so surface the
+    // new date in the confirm when the day changes (Day-view drags never do).
+    const sameDay =
+      originalStart.getFullYear() === newStart.getFullYear() &&
+      originalStart.getMonth() === newStart.getMonth() &&
+      originalStart.getDate() === newStart.getDate();
+    const newTimeRange = `${formatEventTime(newStart.toISOString())} - ${formatEventTime(newEnd.toISOString())}`;
     const prettyOld = `${formatEventTime(event.start)} - ${formatEventTime(event.end)}`;
-    const prettyNew = `${formatEventTime(newStart.toISOString())} - ${formatEventTime(newEnd.toISOString())}`;
+    const prettyNew = sameDay
+      ? newTimeRange
+      : `${newStart.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}, ${newTimeRange}`;
 
     // Move the appointment to the new slot. The patient WhatsApp is sent only
     // when the user explicitly opts in (sendWhatsApp=true); the reschedule
@@ -318,45 +330,47 @@ export default function CalendarScreen() {
       <Screen
         contentContainerStyle={[styles.container, { paddingBottom: safeBottomPadding }]}
         edges={['top']}>
-        {/* Branch chip sits on the RIGHT of the date-nav row (not its own row)
-            so it no longer pushes the calendar down. The date stays centered;
-            the chip is absolutely positioned at the right edge. */}
-        <View style={styles.headerRow}>
-          <View style={styles.dateNav}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={view === 'Week' ? 'Previous week' : view === 'Month' ? 'Previous month' : 'Previous day'}
-              onPress={goPrev}
-              hitSlop={12}
-              style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
-              <Ionicons name="chevron-back" size={s(20)} color={colors.neutral[500]} />
-            </Pressable>
-            <Text style={[styles.dateText, isOnToday && styles.dateTextToday]}>{dateLabel}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={view === 'Week' ? 'Next week' : view === 'Month' ? 'Next month' : 'Next day'}
-              onPress={goNext}
-              hitSlop={12}
-              style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
-              <Ionicons name="chevron-forward" size={s(20)} color={colors.neutral[500]} />
-            </Pressable>
-          </View>
-          {multiBranch ? (
-            <View style={styles.branchChipRight}>
-              <BranchSwitcher variant="chip" />
-            </View>
-          ) : null}
+        {/* Date nav owns its own row so the full label (weekday, month, day AND
+            year) is never clipped. The branch chip moved down to the Today-chip
+            row (right-aligned) — on Day view its long label used to overlap the
+            branch chip and hide the year. */}
+        <View style={styles.dateNav}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={view === 'Week' ? 'Previous week' : view === 'Month' ? 'Previous month' : 'Previous day'}
+            onPress={goPrev}
+            hitSlop={12}
+            style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
+            <Ionicons name="chevron-back" size={s(20)} color={colors.neutral[500]} />
+          </Pressable>
+          <Text style={[styles.dateText, isOnToday && styles.dateTextToday]}>{dateLabel}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={view === 'Week' ? 'Next week' : view === 'Month' ? 'Next month' : 'Next day'}
+            onPress={goNext}
+            hitSlop={12}
+            style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
+            <Ionicons name="chevron-forward" size={s(20)} color={colors.neutral[500]} />
+          </Pressable>
         </View>
 
-      {!isOnToday ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Jump to today"
-          onPress={jumpToToday}
-          style={({ pressed }) => [styles.todayChip, pressed && styles.pressed]}>
-          <Ionicons name="today-outline" size={ms(14)} color={colors.primary[500]} />
-          <Text style={styles.todayChipLabel}>Today</Text>
-        </Pressable>
+      {multiBranch || !isOnToday ? (
+        <View style={styles.subRow}>
+          <View style={styles.subRowSide} />
+          {!isOnToday ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Jump to today"
+              onPress={jumpToToday}
+              style={({ pressed }) => [styles.todayChip, pressed && styles.pressed]}>
+              <Ionicons name="today-outline" size={ms(14)} color={colors.primary[500]} />
+              <Text style={styles.todayChipLabel}>Today</Text>
+            </Pressable>
+          ) : null}
+          <View style={[styles.subRowSide, styles.subRowRight]}>
+            {multiBranch ? <BranchSwitcher variant="chip" /> : null}
+          </View>
+        </View>
       ) : null}
 
       {showDoctorPicker && doctors && doctors.length > 0 ? (
@@ -413,6 +427,10 @@ export default function CalendarScreen() {
             setSelectedDate(date);
             setView('Day');
           }}
+          // Tap an empty slot → book straight onto that day + time (one tap).
+          onBookSlot={(date, hourFloat) => openNewAppointment(hourFloat, date)}
+          // Long-press + drag an event → confirm + reschedule (across days too).
+          onReschedule={handleReschedule}
         />
       ) : (
         <MonthView
@@ -661,17 +679,19 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.lg,
   },
-  // Row that holds the centered date-nav with the branch chip pinned right.
-  headerRow: {
-    justifyContent: 'center',
-    minHeight: s(40),
+  // Row beneath the date nav: Today chip centered, branch chip right-aligned.
+  // Keeps the branch switcher off the date row (where it hid the year) while
+  // lining it up with the Today button, per client feedback.
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: s(30),
   },
-  branchChipRight: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
+  subRowSide: {
+    flex: 1,
+  },
+  subRowRight: {
+    alignItems: 'flex-end',
   },
   dateNav: {
     flexDirection: 'row',
