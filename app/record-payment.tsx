@@ -57,13 +57,18 @@ export default function RecordPaymentScreen() {
     return Number.isFinite(n) && n >= 0 ? n : 0;
   }, [amountText]);
 
-  // Zero is a valid collected amount (e.g. recording a visit where nothing was
-  // collected), so the gate only rejects negatives and overpayments — not 0.
+  // Amount paid over the selected balance. The backend keeps the excess as
+  // patient credit (same as the web), so overpaying is allowed — we just
+  // surface how much will become credit.
+  const overpayment = Math.max(0, amountValue - selectedRemaining);
+
+  // Zero is a valid collected amount (recording a visit where nothing was
+  // collected), and overpayment is allowed too — the excess is stored as the
+  // patient's credit. So the gate only rejects negatives.
   const canSubmit =
     !recordPayment.isPending &&
     selectedIds.length > 0 &&
-    amountValue >= 0 &&
-    amountValue <= selectedRemaining + 0.001;
+    amountValue >= 0;
 
   if (patientId === null) {
     return <Redirect href="/(tabs)/billing" />;
@@ -78,10 +83,6 @@ export default function RecordPaymentScreen() {
     setErrorMessage(null);
     if (selectedIds.length === 0) {
       setErrorMessage('Select at least one bill line to pay.');
-      return;
-    }
-    if (amountValue > selectedRemaining + 0.001) {
-      setErrorMessage('Amount cannot exceed the selected remaining balance.');
       return;
     }
     if (!data?.patient) {
@@ -190,6 +191,11 @@ export default function RecordPaymentScreen() {
           <Text style={styles.amountHelper}>
             Selected total: {formatMoney(selectedRemaining)}
           </Text>
+          {overpayment > 0.001 ? (
+            <Text style={styles.creditHint}>
+              {formatMoney(overpayment)} over the balance will be saved as {t.noun} credit.
+            </Text>
+          ) : null}
 
           <Text style={styles.sectionHeading}>Payment Method</Text>
           <View style={styles.methodRow}>
@@ -362,6 +368,11 @@ const styles = StyleSheet.create({
   amountHelper: {
     ...typography.body.small,
     color: SUBTITLE_COLOR,
+  },
+  creditHint: {
+    ...typography.body.small,
+    color: colors.primary[500],
+    marginTop: spacing.xs,
   },
   methodRow: {
     flexDirection: 'row',

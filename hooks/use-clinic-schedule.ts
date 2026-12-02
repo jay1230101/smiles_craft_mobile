@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { endpoints } from '@/api/endpoints';
 import { DEMO_MODE } from '@/lib/mock-appointments';
+import { useBranchStore } from '@/store/branch';
 
 export type ClinicSchedule = {
   // Slot duration in minutes (15, 20, 30, 60...).
@@ -72,14 +73,27 @@ function normalize(raw: RawSchedule | null | undefined): ClinicSchedule {
 }
 
 export function useClinicSchedule() {
+  // /getClinicSchedule is scoped by branch: a multi-branch clinic must send the
+  // X-Location-Id header, and the backend rejects the call without it ("Choose
+  // one of your locations"). If the schedule is fetched before the branch is
+  // resolved (no header yet), the request fails and the calendar silently falls
+  // back to the default day window — so the clinic's real hours never show. Wait
+  // until the branch is resolved for multi-branch clinics, and key the query by
+  // the branch so switching branches refetches that branch's schedule.
+  const selected = useBranchStore((s) => s.selected);
+  const branchLoaded = useBranchStore((s) => s.loaded);
+  const multiBranch = useBranchStore((s) => s.locations.length > 1);
+  const enabled = DEMO_MODE || !multiBranch || (branchLoaded && selected != null);
+
   return useQuery<ClinicSchedule>({
-    queryKey: ['calendar', 'schedule'],
+    queryKey: ['calendar', 'schedule', multiBranch ? (selected ?? 'pending') : 'single'],
     queryFn: async () => {
       if (DEMO_MODE) return DEMO_SCHEDULE;
       const { data } = await apiClient.get<RawSchedule>(endpoints.calendar.schedule);
       return normalize(data);
     },
-    staleTime: 10 * 60 * 1000,
+    enabled,
+    staleTime: 5 * 60 * 1000,
     placeholderData: DEMO_MODE ? DEMO_SCHEDULE : DEFAULT_SCHEDULE,
   });
 }

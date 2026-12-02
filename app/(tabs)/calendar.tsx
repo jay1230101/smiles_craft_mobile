@@ -65,7 +65,7 @@ export default function CalendarScreen() {
   }, []);
   const { data: liveEvents, refetch: refetchEvents } = useAllEvents();
   const { data: mappedDoctors } = useMappedDoctors();
-  const { data: schedule } = useClinicSchedule();
+  const { data: schedule, refetch: refetchSchedule } = useClinicSchedule();
   const slotMinutes = schedule?.slotMinutes ?? 60;
   const dayStartHour = schedule?.startHour ?? DAY_START_HOUR;
   const dayEndHour = schedule?.endHour ?? DAY_END_HOUR;
@@ -85,6 +85,11 @@ export default function CalendarScreen() {
   viewRef.current = view;
   const refetchEventsRef = useRef(refetchEvents);
   refetchEventsRef.current = refetchEvents;
+  // Also refetch the clinic schedule on focus so a day-window change made on the
+  // web (Admin → Clinic → Clinic schedule) shows up when the user reopens the
+  // calendar, instead of waiting for the query's stale time or an app restart.
+  const refetchScheduleRef = useRef(refetchSchedule);
+  refetchScheduleRef.current = refetchSchedule;
 
   // Socket events keep the calendar live for anything done through the app, but
   // they can't cover everything: a booking removed directly in the database
@@ -95,6 +100,7 @@ export default function CalendarScreen() {
   useFocusEffect(
     useCallback(() => {
       refetchEventsRef.current();
+      refetchScheduleRef.current();
       // Coming back from the booking screen after drilling in from Week —
       // return to the Week view the user started on. Guarded on an actual
       // focus (empty-deps callback), so it never fires on the in-screen
