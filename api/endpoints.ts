@@ -27,8 +27,7 @@ export const endpoints = {
     mine: '/my-locations',
   },
   appointments: {
-    cancellationReasons: '/cancellation-reasons',
-    cancel: '/cancel-appt',
+    cancel: '/cancel-appointment',
     encounter: '/encounter',
   },
   doctors: {
@@ -73,7 +72,6 @@ export const endpoints = {
   },
   bills: {
     pending: '/getPendingBills',
-    all: '/getAllBills',
     current: '/getCurrentBills',
     detail: (patientId: number | string) => `/bill/${patientId}`,
     history: (patientId: number | string) => `/patient/${patientId}/billing`,

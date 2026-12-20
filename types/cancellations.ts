@@ -1,13 +1,6 @@
-export type CancellationReason = {
-  id: number;
-  reason: string;
-};
-
 export type CancelApptRequest = {
-  patientId: number;
-  bookingId: number;
-  doctorId: number;
-  reason: number;
+  id: number; // booking id
+  reason: string; // free text, "Other" if empty
 };
 
 export type CancelApptResponse = {

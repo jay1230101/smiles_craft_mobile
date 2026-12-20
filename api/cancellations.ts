@@ -1,17 +1,6 @@
 import { apiClient } from './client';
 import { endpoints } from './endpoints';
-import type {
-  CancelApptRequest,
-  CancelApptResponse,
-  CancellationReason,
-} from '@/types/cancellations';
-
-export async function getCancellationReasonsRequest(): Promise<CancellationReason[]> {
-  const { data } = await apiClient.get<CancellationReason[]>(
-    endpoints.appointments.cancellationReasons,
-  );
-  return Array.isArray(data) ? data : [];
-}
+import type { CancelApptRequest, CancelApptResponse } from '@/types/cancellations';
 
 export async function cancelAppointmentRequest(
   payload: CancelApptRequest,
