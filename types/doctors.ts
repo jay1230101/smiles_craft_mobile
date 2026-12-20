@@ -10,11 +10,12 @@ export type Doctor = {
 export type MappedDoctor = {
   id: number;
   name: string;
+  rooms: string[]; // rooms of the selected branch
 };
 
 export type GetMappedDoctorsResponse = {
   status: 'success' | 'error';
-  data?: { clinic: string | number; doctor_id: number; doctor_name: string }[];
+  data?: { clinic: string | number; doctor_id: number; doctor_name: string; rooms?: string[] }[];
 };
 
 // Show the clinician name EXACTLY as entered on the web "Add Clinic User"

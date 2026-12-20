@@ -15,6 +15,7 @@ export function useMappedDoctors() {
         return MOCK_DOCTORS.map((d) => ({
           id: d.id,
           name: `${d.name} ${d.family}`.trim(),
+          rooms: [],
         }));
       }
       return getMappedDoctorsRequest();

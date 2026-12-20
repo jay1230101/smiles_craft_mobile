@@ -273,6 +273,7 @@ function DraggableEventCard({
   };
 
   const palette = paletteForEvent(event);
+  const ink = event.extendedProps?.color ? { color: '#FFFFFF' } : null; // white text on a solid colour
   const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
   const timeRange = `${formatEventTime(event.start)} - ${formatEventTime(event.end)}`;
   const treatment = event.extendedProps?.procedure ?? '';
@@ -354,21 +355,21 @@ function DraggableEventCard({
           animStyle,
         ]}>
         <View style={[styles.statusDot, { backgroundColor: palette.dot }]} />
-        <Text style={styles.eventName} numberOfLines={1}>
-          {fullName || 'Unknown'}
+        <Text style={[styles.eventName, ink]} numberOfLines={1}>
+          {[event.extendedProps?.room, fullName].filter(Boolean).join(' . ') || 'Unknown'}
         </Text>
         {showSecondary ? (
-          <Text style={styles.eventTime} numberOfLines={1}>
+          <Text style={[allDoctorsView ? styles.eventName : styles.eventTime, ink]} numberOfLines={1}>
             {secondaryLine}
           </Text>
         ) : null}
         {showTreatment ? (
-          <Text style={styles.eventTreatment} numberOfLines={1}>
+          <Text style={[styles.eventTreatment, ink]} numberOfLines={1}>
             {treatment}
           </Text>
         ) : null}
         {showDoctor ? (
-          <Text style={styles.eventDoctor} numberOfLines={1}>
+          <Text style={[styles.eventDoctor, ink]} numberOfLines={1}>
             {doctor}
           </Text>
         ) : null}
@@ -378,6 +379,8 @@ function DraggableEventCard({
 }
 
 function paletteForEvent(event: BackendEvent): { border: string; bg: string; dot: string } {
+  const c = event.extendedProps?.color;
+  if (c) return { border: c, bg: c, dot: '#FFFFFF' }; // solid colour chosen at booking (rooms)
   const status = deriveStatus(event);
   if (status === 'confirmed') {
     return { border: colors.success[500], bg: colors.success[0], dot: colors.success[500] };

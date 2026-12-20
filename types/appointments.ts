@@ -35,6 +35,8 @@ export type BackendEvent = {
     // Same flags the web's OrdersModal reads.
     show_tooth_number?: boolean;
     show_esthetic_field?: boolean;
+    room?: string | null;
+    color?: string | null;
   };
 };
 
@@ -60,6 +62,8 @@ export type UpdateAppointmentRequest = {
   resourceId: number;   // doctor_id
   doctor_name: string;
   booking_reminder: boolean;
+  room?: string | null;
+  color?: string | null;
 };
 
 export type UpdateAppointmentResponse = {
@@ -98,6 +102,8 @@ export type CreateAppointmentRequest = {
   resourceId: number;   // doctor_id
   doctor_name: string;
   booking_reminder: boolean;
+  room?: string; // only for specialties that use rooms
+  color?: string;
 };
 
 export type CreateAppointmentResponse = {

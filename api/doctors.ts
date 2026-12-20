@@ -40,7 +40,7 @@ export async function getMappedDoctorsRequest(): Promise<MappedDoctor[]> {
     for (const row of data.data) {
       if (typeof row.doctor_id !== 'number' || seen.has(row.doctor_id)) continue;
       seen.add(row.doctor_id);
-      result.push({ id: row.doctor_id, name: row.doctor_name ?? '' });
+      result.push({ id: row.doctor_id, name: row.doctor_name ?? '', rooms: row.rooms ?? [] });
     }
     return result;
   } catch (err) {

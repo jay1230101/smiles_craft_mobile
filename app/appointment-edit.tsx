@@ -240,6 +240,8 @@ function EditForm({
       proc: values.notes.trim(),
       resourceId: event.resourceId,
       doctor_name: event.doctor,
+      room: event.extendedProps?.room,
+      color: event.extendedProps?.color,
       booking_reminder: values.bookingReminder,
     };
 

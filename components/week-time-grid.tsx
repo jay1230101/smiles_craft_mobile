@@ -350,7 +350,9 @@ function WeekEventCard({
     };
   });
 
-  const palette = paletteForStatus(deriveStatus(event));
+  const c = event.extendedProps?.color;
+  const palette = c ? { border: c, bg: c, dot: c } : paletteForStatus(deriveStatus(event));
+  const ink = c ? { color: '#FFFFFF' } : null; // white text on a solid colour
   const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
 
   return (
@@ -370,11 +372,11 @@ function WeekEventCard({
           },
           animStyle,
         ]}>
-        <Text style={styles.eventName} numberOfLines={height >= s(34) ? 2 : 1}>
-          {fullName || 'Unknown'}
+        <Text style={[styles.eventName, ink]} numberOfLines={height >= s(34) ? 2 : 1}>
+          {[event.extendedProps?.room, fullName].filter(Boolean).join(' . ') || 'Unknown'}
         </Text>
         {height >= s(42) ? (
-          <Text style={styles.eventTime} numberOfLines={1}>
+          <Text style={[styles.eventTime, ink]} numberOfLines={1}>
             {formatEventTime(event.start)}
           </Text>
         ) : null}

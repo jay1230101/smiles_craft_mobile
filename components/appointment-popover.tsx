@@ -43,7 +43,6 @@ export function AppointmentPopover({ event, onClose }: Props) {
   const timeRange = `${formatEventTime(event.start)} - ${formatEventTime(event.end)}`;
   const procedure = event.extendedProps?.procedure ?? '';
   const doctor = formatDoctorName(event.doctor);
-  const doctorId = event.resourceId;
 
   const bookAnotherHere = () => {
     const start = new Date(event.start);
@@ -52,19 +51,12 @@ export function AppointmentPopover({ event, onClose }: Props) {
     const ddmmyyyy = ymd ? `${ymd[3]}-${ymd[2]}-${ymd[1]}` : '';
     const hhmm = (d: Date) =>
       `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    // resourceId is typed as a number but /getAllEvents actually returns it as a
-    // string (see lib/appointments.ts). The doctor Select matches on a numeric
-    // id and the new-appointment form validates doctorId with z.number(), so a
-    // raw string would leave the Clinician field unselected and block submit.
-    // Normalize the same way matchesDoctor() does.
-    const numericDoctorId =
-      doctorId != null && String(doctorId).trim() !== '' ? Number(doctorId) : NaN;
     setNewAppointmentPrefill({
       date: ddmmyyyy,
       startTime: isNaN(start.getTime()) ? '09:00' : hhmm(start),
       endTime: isNaN(end.getTime()) ? '10:00' : hhmm(end),
-      doctorId: Number.isFinite(numericDoctorId) ? numericDoctorId : null,
-      doctorName: event.doctor ?? null,
+      doctorId: null,
+      doctorName: null,
     });
     onClose();
     router.push('/appointment-new' as never);

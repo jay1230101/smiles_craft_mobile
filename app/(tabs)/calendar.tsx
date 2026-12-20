@@ -16,6 +16,7 @@ import { WeekTimeGrid } from '@/components/week-time-grid';
 import { useAllEvents } from '@/hooks/use-appointments';
 import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useMappedDoctors } from '@/hooks/use-mapped-doctors';
+import { useSpecialtyFlags } from '@/hooks/use-terminology';
 import { useUpdateAppointment } from '@/hooks/use-update-appointment';
 import {
   deriveStatus,
@@ -56,13 +57,12 @@ export default function CalendarScreen() {
   const bottomTabHeight = useBottomTabBarHeight();
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
 
-  // Patient-cancelled appointments render red and are read-only in the web
-  // app — tapping one does nothing there. Mirror that: swallow the tap so no
-  // popover opens for a cancelled event, whichever view it came from.
-  const handleSelectEvent = useCallback((event: BackendEvent) => {
-    if (deriveStatus(event) === 'cancelled') return;
-    setActiveEvent(event);
-  }, []);
+  // Tapping a cancelled (red) appointment books a new one at the same time.
+  const handleSelectEvent = (event: BackendEvent) => {
+    if (deriveStatus(event) !== 'cancelled') return setActiveEvent(event);
+    const d = new Date(event.start);
+    openNewAppointment(d.getHours() + d.getMinutes() / 60, d);
+  };
   const { data: liveEvents, refetch: refetchEvents } = useAllEvents();
   const { data: mappedDoctors } = useMappedDoctors();
   const { data: schedule, refetch: refetchSchedule } = useClinicSchedule();
@@ -153,15 +153,16 @@ export default function CalendarScreen() {
   // Non-owner doctors only ever see their own appointments (backend enforced).
   // The picker is irrelevant for them, so it's hidden and no client-side filter
   // is applied. Everyone else (owner doctors, assistants, admins) gets the
-  // picker with "All Doctors" as the default.
-  const showDoctorPicker = !(user?.role === 'DOCTOR' && !user.is_owner);
+  // picker with "All Doctors" as the default. Rooms specialties: no picker (like the web).
+  const useRooms = Boolean(useSpecialtyFlags().data?.use_rooms);
+  const showDoctorPicker = !useRooms && !(user?.role === 'DOCTOR' && !user.is_owner);
 
   // "All Doctors" is active only when the picker is relevant, no single doctor
   // is selected, and the clinic actually has more than one doctor. In that mode
   // the Day/Week cards surface the doctor's name so it's clear who each
   // appointment belongs to.
   const isAllDoctorsView =
-    showDoctorPicker && selectedDoctorId === null && doctors.length > 1;
+    useRooms || (showDoctorPicker && selectedDoctorId === null && doctors.length > 1);
 
   const allEvents = useMemo<BackendEvent[]>(() => {
     if (DEMO_MODE) return getMockCalendarEvents();
@@ -214,6 +215,8 @@ export default function CalendarScreen() {
         proc: event.extendedProps?.procedure ?? '',
         resourceId: Number(event.resourceId),
         doctor_name: event.doctor ?? '',
+        room: event.extendedProps?.room,
+        color: event.extendedProps?.color,
         booking_reminder: sendWhatsApp,
       };
       try {

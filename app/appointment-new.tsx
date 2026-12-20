@@ -18,7 +18,7 @@ import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useCreateAppointment } from '@/hooks/use-create-appointment';
 import { useMappedDoctors } from '@/hooks/use-mapped-doctors';
 import { useSearchPatients } from '@/hooks/use-search-patients';
-import { useTerminology } from '@/hooks/use-terminology';
+import { useSpecialtyFlags, useTerminology } from '@/hooks/use-terminology';
 import { formatDoctorName } from '@/lib/appointments';
 import { mappedDoctorDisplayName } from '@/types/doctors';
 import {
@@ -55,6 +55,8 @@ function generateEventId(): string {
 
 const HEADING_COLOR = '#1A202C';
 const SUBTITLE_COLOR = '#64748B';
+// Same swatches as the web booking dialog (BookingAppointmentDialog.jsx).
+const ROOM_COLORS = ['#1E88E5', '#1A237E', '#00838F', '#5E35B1', '#8E24AA', '#D81B60', '#880E4F', '#6D4C41'];
 
 const schema = z
   .object({
@@ -64,6 +66,8 @@ const schema = z
     doctorId: z.number().int().positive('Pick a doctor'),
     notes: z.string().trim(),
     bookingReminder: z.boolean(),
+    room: z.string(),
+    color: z.string(),
   })
   .refine(
     (data) => {
@@ -84,6 +88,7 @@ export default function AppointmentNewScreen() {
   const createAppointment = useCreateAppointment();
   const { data: doctors, isLoading: doctorsLoading, isError: doctorsError } = useMappedDoctors();
   const t = useTerminology();
+  const useRooms = Boolean(useSpecialtyFlags().data?.use_rooms);
 
   const [selectedPatient, setSelectedPatient] = useState<PatientListItem | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -114,6 +119,8 @@ export default function AppointmentNewScreen() {
       doctorId: prefill?.doctorId ?? 0,
       notes: '',
       bookingReminder: false,
+      room: '',
+      color: '',
     };
   }, [prefill]);
 
@@ -147,6 +154,12 @@ export default function AppointmentNewScreen() {
       })),
     [doctors],
   );
+
+  // The rooms of the selected branch (every row of /getc_mapped carries them).
+  const roomOptions: SelectOption<string>[] = (doctors?.[0]?.rooms ?? []).map((r) => ({
+    value: r,
+    label: r,
+  }));
 
   // The clinician field is a read-only display (not a picker) in two cases:
   //   1. Single-clinician clinic — there's nothing to choose.
@@ -200,6 +213,11 @@ export default function AppointmentNewScreen() {
   const onSubmit = async (values: FormValues) => {
     setServerError(null);
 
+    if (useRooms && !values.room) {
+      setServerError('Choose a room');
+      return;
+    }
+
     if (mustPickBranch) {
       setServerError(
         'Select a branch before booking. Tap the branch chip at the top of the calendar (or Branch in your Profile) and choose one.',
@@ -250,6 +268,8 @@ export default function AppointmentNewScreen() {
       resourceId: values.doctorId,
       doctor_name: doctorName,
       booking_reminder: values.bookingReminder,
+      room: useRooms ? values.room : undefined,
+      color: useRooms && values.color ? values.color : undefined,
     };
 
     try {
@@ -481,6 +501,45 @@ export default function AppointmentNewScreen() {
             )}
           />
         )}
+
+        {useRooms ? (
+          <Controller
+            control={control}
+            name="room"
+            render={({ field }) => (
+              <Select<string>
+                label="Room *"
+                placeholder="Pick a room"
+                value={field.value || null}
+                options={roomOptions}
+                onChange={field.onChange}
+                emptyMessage="No rooms for this branch. Add them on the web: Admin → Locations."
+              />
+            )}
+          />
+        ) : null}
+
+        {useRooms ? (
+          <Controller
+            control={control}
+            name="color"
+            render={({ field }) => (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {ROOM_COLORS.map((c) => (
+                  <Pressable
+                    key={c}
+                    accessibilityLabel={`Colour ${c}`}
+                    onPress={() => field.onChange(c)}
+                    style={{
+                      width: 32, height: 32, borderRadius: 16, backgroundColor: c,
+                      borderWidth: 3, borderColor: field.value === c ? '#000' : 'transparent',
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+          />
+        ) : null}
 
         <Controller
           control={control}
