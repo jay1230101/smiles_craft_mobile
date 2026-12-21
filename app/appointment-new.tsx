@@ -40,6 +40,7 @@ import { useNewAppointmentStore } from '@/store/new-appointment';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { CreateAppointmentRequest } from '@/types/appointments';
 import type { PatientListItem } from '@/types/patients';
+import { ROOM_COLORS } from '@/lib/room-colors';
 
 // RFC 4122 v4-style id. Backend stores this as encounter_id and we MUST
 // send a fresh one for every new booking — otherwise the /encounter handler
@@ -55,8 +56,6 @@ function generateEventId(): string {
 
 const HEADING_COLOR = '#1A202C';
 const SUBTITLE_COLOR = '#64748B';
-// Same swatches as the web booking dialog (BookingAppointmentDialog.jsx).
-const ROOM_COLORS = ['#1E88E5', '#1A237E', '#00838F', '#5E35B1', '#8E24AA', '#D81B60', '#880E4F', '#6D4C41'];
 
 const schema = z
   .object({

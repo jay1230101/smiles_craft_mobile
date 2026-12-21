@@ -180,6 +180,10 @@ export default function CalendarScreen() {
   // screen is easy to trigger by accident), then fire the same /encounter
   // update mutation the Edit / Reschedule modal uses.
   const handleReschedule = (event: BackendEvent, newStart: Date) => {
+    if (useRooms && !event.extendedProps?.room) {
+      Alert.alert('Choose a room first', 'This appointment has no room. Open it, tap Edit / Reschedule and pick a room.');
+      return;
+    }
     const originalStart = new Date(event.start);
     const originalEnd = new Date(event.end);
     if (isNaN(originalStart.getTime()) || isNaN(originalEnd.getTime())) return;

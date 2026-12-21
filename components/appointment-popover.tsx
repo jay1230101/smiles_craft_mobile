@@ -109,7 +109,10 @@ export function AppointmentPopover({ event, onClose }: Props) {
                 <DetailRow icon="medical-outline" label="Treatment" value={procedure} />
               ) : null}
               {doctor ? (
-                <DetailRow icon="person-outline" label="Doctor" value={doctor} />
+                <DetailRow icon="person-outline" label="Clinician" value={doctor} />
+              ) : null}
+              {event.extendedProps?.room ? (
+                <DetailRow icon="cube-outline" label="Room" value={event.extendedProps.room} />
               ) : null}
             </View>
 

@@ -16,7 +16,11 @@ import { TimeField } from '@/components/time-field';
 import { useClinicSchedule } from '@/hooks/use-clinic-schedule';
 import { useDeleteAppointment } from '@/hooks/use-delete-appointment';
 import { useSearchPatients } from '@/hooks/use-search-patients';
-import { useTerminology } from '@/hooks/use-terminology';
+import { useSpecialtyFlags, useTerminology } from '@/hooks/use-terminology';
+import { useMappedDoctors } from '@/hooks/use-mapped-doctors';
+import { Select, type SelectOption } from '@/components/select';
+import { mappedDoctorDisplayName } from '@/types/doctors';
+import { ROOM_COLORS } from '@/lib/room-colors';
 import { useUpdateAppointment } from '@/hooks/use-update-appointment';
 import {
   APPOINTMENT_MAX_DATE,
@@ -31,7 +35,6 @@ import {
   parseTime,
   TIME_REGEX,
 } from '@/lib/appointment-format';
-import { formatDoctorName } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
 import { useEditEventStore } from '@/store/edit-event';
 import { colors, radius, spacing, typography } from '@/theme';
@@ -48,6 +51,9 @@ const schema = z
     endTime: z.string().trim().regex(TIME_REGEX, 'Use 24h format HH:MM'),
     notes: z.string().trim(),
     bookingReminder: z.boolean(),
+    doctorId: z.number().int().positive('Pick a clinician'),
+    room: z.string(),
+    color: z.string(),
   })
   .refine(
     (data) => {
@@ -143,6 +149,9 @@ function EditForm({
       // correction, so staff opt in to notifying the patient by ticking the box
       // when they actually want a new WhatsApp sent.
       bookingReminder: false,
+      doctorId: Number(event.resourceId) || 0,
+      room: event.extendedProps?.room ?? '',
+      color: event.extendedProps?.color ?? '',
     };
   }, [event]);
 
@@ -183,6 +192,10 @@ function EditForm({
 
   const { data: searchResults, isFetching: searchLoading } = useSearchPatients(debouncedTerm);
   const t = useTerminology();
+  const { data: doctors, isLoading: doctorsLoading } = useMappedDoctors();
+  const useRooms = Boolean(useSpecialtyFlags().data?.use_rooms);
+  const doctorOptions: SelectOption<number>[] = (doctors ?? []).map((d) => ({ value: d.id, label: mappedDoctorDisplayName(d) }));
+  const roomOptions: SelectOption<string>[] = (doctors?.[0]?.rooms ?? []).map((r) => ({ value: r, label: r }));
 
   const goBack = () => {
     clearEvent();
@@ -212,6 +225,7 @@ function EditForm({
 
   const onSubmit = async (values: FormValues) => {
     setServerError(null);
+    if (useRooms && !values.room) { setServerError('Choose a room'); return; }
 
     const dateIso = ddMmYyyyToIso(values.date);
     if (!dateIso) {
@@ -238,10 +252,10 @@ function EditForm({
       start_iso: startIso,
       end_iso: endIso,
       proc: values.notes.trim(),
-      resourceId: event.resourceId,
-      doctor_name: event.doctor,
-      room: event.extendedProps?.room,
-      color: event.extendedProps?.color,
+      resourceId: values.doctorId,
+      doctor_name: doctorOptions.find((d) => d.value === values.doctorId)?.label ?? event.doctor,
+      room: values.room || undefined,
+      color: values.color || undefined,
       booking_reminder: values.bookingReminder,
     };
 
@@ -443,7 +457,28 @@ function EditForm({
           )}
         />
 
-        <ReadOnlyField label="Doctor" value={formatDoctorName(event.doctor) || '—'} />
+        <Controller control={control} name="doctorId" render={({ field, fieldState }) => (
+          <Select<number> label={`${t.Pro} *`} placeholder={`Pick a ${t.pro}`} value={field.value || null}
+            options={doctorOptions} onChange={field.onChange} error={fieldState.error?.message} loading={doctorsLoading} />
+        )} />
+        {useRooms ? (
+          <Controller control={control} name="room" render={({ field }) => (
+            <Select<string> label="Room *" placeholder="Pick a room" value={field.value || null}
+              options={roomOptions} onChange={field.onChange}
+              emptyMessage="No rooms for this branch. Add them on the web: Admin → Locations." />
+          )} />
+        ) : null}
+        {useRooms ? (
+          <Controller control={control} name="color" render={({ field }) => (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {ROOM_COLORS.map((c) => (
+                <Pressable key={c} accessibilityLabel={`Colour ${c}`} onPress={() => field.onChange(c)}
+                  style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c,
+                    borderWidth: 3, borderColor: field.value === c ? '#000' : 'transparent' }} />
+              ))}
+            </View>
+          )} />
+        ) : null}
 
         <Controller
           control={control}

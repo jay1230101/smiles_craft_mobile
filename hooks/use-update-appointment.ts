@@ -53,7 +53,11 @@ export function useUpdateAppointment() {
         queryClient.setQueryData(EVENTS_KEY, context.previous);
       }
     },
-    onSuccess: async (data) => {
+    onSuccess: async (data, _payload, context) => {
+      if (data.status !== 'success') {
+        if (context?.previous) queryClient.setQueryData(EVENTS_KEY, context.previous);
+        return;
+      }
       if (data.status === 'success') {
         // Reconcile with the server. refetchQueries (not invalidateQueries) —
         // by the time this fires the calendar is often behind a modal stack
