@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, type AlertButton, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 
@@ -30,6 +30,7 @@ import { ms, s } from '@/lib/responsive';
 import { useAuthStore } from '@/store/auth';
 import { useBranchStore } from '@/store/branch';
 import { useDoctorFilterStore } from '@/store/doctor-filter';
+import { useEditEventStore } from '@/store/edit-event';
 import { useNewAppointmentStore } from '@/store/new-appointment';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { BackendEvent, UpdateAppointmentRequest } from '@/types/appointments';
@@ -44,6 +45,7 @@ const DAY_END_HOUR = 20;
 export default function CalendarScreen() {
   const router = useRouter();
   const setNewAppointmentPrefill = useNewAppointmentStore((s) => s.setPrefill);
+  const setEditEvent = useEditEventStore((s) => s.setEvent);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [view, setView] = useState<CalendarView>('Day');
   // When the user drills from Week into Day to book, remember to send them back
@@ -254,14 +256,25 @@ export default function CalendarScreen() {
     // (cancel pinned to the bottom); Android maps the LAST array entry to the
     // "positive" button, which Material stacks on TOP — so the two orders are
     // mirror images and each needs its own arrangement.
-    const buttons =
-      Platform.OS === 'android'
-        ? [cancelBtn, rescheduleWhatsAppBtn, rescheduleOnlyBtn]
-        : [cancelBtn, rescheduleOnlyBtn, rescheduleWhatsAppBtn];
+    // Rooms clinics: open Edit / Reschedule at the new time to also change room or clinician.
+    const changeBtn = {
+      text: 'Change room / clinician',
+      onPress: () => {
+        setEditEvent({ ...event, start: newStart.toISOString(), end: newEnd.toISOString() });
+        router.push('/appointment-edit' as never);
+      },
+    };
+    const android = Platform.OS === 'android';
+    let buttons: AlertButton[] = android
+      ? [cancelBtn, rescheduleWhatsAppBtn, rescheduleOnlyBtn]
+      : [cancelBtn, rescheduleOnlyBtn, rescheduleWhatsAppBtn];
+    // Android shows at most 3 buttons: drop Cancel there (tap outside still cancels).
+    if (useRooms) buttons = android ? [changeBtn, ...buttons.slice(1)] : [...buttons, changeBtn];
     Alert.alert(
       'Reschedule appointment',
       `Move from ${prettyOld} to ${prettyNew}?`,
       buttons,
+      { cancelable: true },
     );
   };
 
