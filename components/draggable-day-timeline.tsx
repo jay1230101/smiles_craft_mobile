@@ -273,7 +273,8 @@ function DraggableEventCard({
   };
 
   const palette = paletteForEvent(event);
-  const ink = event.extendedProps?.color ? { color: '#FFFFFF' } : null; // white text on a solid colour
+  const cancelled = deriveStatus(event) === 'cancelled';
+  const ink = event.extendedProps?.color || cancelled ? { color: '#FFFFFF' } : null; // white text
   const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
   const timeRange = `${formatEventTime(event.start)} - ${formatEventTime(event.end)}`;
   const treatment = event.extendedProps?.procedure ?? '';
@@ -283,7 +284,9 @@ function DraggableEventCard({
   // time range (client request — the time is less important than *who* the
   // patient is booked with when several doctors share one column). Otherwise
   // it's the usual start–end time.
-  const secondaryLine = allDoctorsView && doctor ? doctor : timeRange;
+  const secondaryLine = cancelled
+    ? `Cancelled by ${event.extendedProps?.cancelledBy || 'clinic'}`
+    : allDoctorsView && doctor ? doctor : timeRange;
 
   // Card heights are duration-driven, so a 30-min appointment is only ~34dp
   // tall — not enough vertical space for 4 lines of text. Without these
@@ -299,7 +302,7 @@ function DraggableEventCard({
   const isCancelled = deriveStatus(event) === 'cancelled';
 
   const panGesture = Gesture.Pan()
-    .enabled(!isCancelled)
+    .enabled(!isCancelled && !event.extendedProps?.masked)
     .activateAfterLongPress(LONG_PRESS_MS)
     .onStart(() => {
       isDragging.value = 1;
@@ -379,6 +382,7 @@ function DraggableEventCard({
 }
 
 function paletteForEvent(event: BackendEvent): { border: string; bg: string; dot: string } {
+  if (deriveStatus(event) === 'cancelled') return { border: colors.danger[500], bg: colors.neutral[200], dot: colors.danger[500] };
   const c = event.extendedProps?.color;
   if (c) return { border: c, bg: c, dot: '#FFFFFF' }; // solid colour chosen at booking (rooms)
   const status = deriveStatus(event);

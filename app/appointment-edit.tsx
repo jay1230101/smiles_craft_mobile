@@ -37,6 +37,7 @@ import {
 } from '@/lib/appointment-format';
 import { ms, s } from '@/lib/responsive';
 import { useEditEventStore } from '@/store/edit-event';
+import { useAuthStore } from '@/store/auth';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { UpdateAppointmentRequest } from '@/types/appointments';
 import type { PatientListItem } from '@/types/patients';
@@ -193,8 +194,12 @@ function EditForm({
   const { data: searchResults, isFetching: searchLoading } = useSearchPatients(debouncedTerm);
   const t = useTerminology();
   const { data: doctors, isLoading: doctorsLoading } = useMappedDoctors();
+  const user = useAuthStore((st) => st.user);
+  const ownOnly = user?.role === 'DOCTOR' && !user.is_owner;
   const useRooms = Boolean(useSpecialtyFlags().data?.use_rooms);
-  const doctorOptions: SelectOption<number>[] = (doctors ?? []).map((d) => ({ value: d.id, label: mappedDoctorDisplayName(d) }));
+  const doctorOptions: SelectOption<number>[] = (doctors ?? [])
+    .filter((d) => !ownOnly || d.id === user?.user_id)
+    .map((d) => ({ value: d.id, label: mappedDoctorDisplayName(d) }));
   const roomOptions: SelectOption<string>[] = (doctors?.[0]?.rooms ?? []).map((r) => ({ value: r, label: r }));
 
   const goBack = () => {
@@ -459,7 +464,7 @@ function EditForm({
 
         <Controller control={control} name="doctorId" render={({ field, fieldState }) => (
           <Select<number> label={`${t.Pro} *`} placeholder={`Pick a ${t.pro}`} value={field.value || null}
-            options={doctorOptions} onChange={field.onChange} error={fieldState.error?.message} loading={doctorsLoading} />
+            options={doctorOptions} onChange={field.onChange} error={fieldState.error?.message} loading={doctorsLoading} disabled={ownOnly} />
         )} />
         {useRooms ? (
           <Controller control={control} name="room" render={({ field }) => (

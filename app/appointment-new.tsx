@@ -35,6 +35,7 @@ import {
   TIME_REGEX,
 } from '@/lib/appointment-format';
 import { ms, s } from '@/lib/responsive';
+import { useAuthStore } from '@/store/auth';
 import { useBranchStore } from '@/store/branch';
 import { useNewAppointmentStore } from '@/store/new-appointment';
 import { colors, radius, spacing, typography } from '@/theme';
@@ -53,6 +54,19 @@ function generateEventId(): string {
     return v.toString(16);
   });
 }
+
+// Same day, n weeks later, as YYYY-MM-DD.
+function plusWeeks(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + 7 * n);
+  const pad = (x: number) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const REPEAT_OPTIONS: SelectOption<number>[] = [
+  { value: 1, label: 'Do not repeat' },
+  ...[2, 3, 4, 5, 6, 8, 10, 12].map((n) => ({ value: n, label: `Weekly, ${n} weeks` })),
+];
 
 const HEADING_COLOR = '#1A202C';
 const SUBTITLE_COLOR = '#64748B';
@@ -85,13 +99,18 @@ export default function AppointmentNewScreen() {
   const prefill = useNewAppointmentStore((s) => s.prefill);
   const clearPrefill = useNewAppointmentStore((s) => s.clear);
   const createAppointment = useCreateAppointment();
-  const { data: doctors, isLoading: doctorsLoading, isError: doctorsError } = useMappedDoctors();
+  const { data: allDoctors, isLoading: doctorsLoading, isError: doctorsError } = useMappedDoctors();
+  // A non-owner doctor books only for themselves.
+  const user = useAuthStore((st) => st.user);
+  const ownOnly = user?.role === 'DOCTOR' && !user.is_owner;
+  const doctors = ownOnly ? allDoctors?.filter((d) => d.id === user.user_id) : allDoctors;
   const t = useTerminology();
   const useRooms = Boolean(useSpecialtyFlags().data?.use_rooms);
 
   const [selectedPatient, setSelectedPatient] = useState<PatientListItem | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [successOpen, setSuccessOpen] = useState(false);
+  const [repeatWeeks, setRepeatWeeks] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedTerm, setDebouncedTerm] = useState('');
   const [patientError, setPatientError] = useState<string | null>(null);
@@ -282,9 +301,29 @@ export default function AppointmentNewScreen() {
               { text: 'Yes, book', onPress: () => resolve(true) },
             ], { cancelable: true, onDismiss: () => resolve(false) }));
         if (!yes) return;
-        res = await createAppointment.mutateAsync({ ...payload, allow_outside_week: true });
+        payload.allow_outside_week = true;
+        res = await createAppointment.mutateAsync(payload);
       }
       if (res.status === 'success') {
+        // Repeat weekly: book the same time on the next weeks, no WhatsApp.
+        const skipped: string[] = [];
+        for (let i = 1; i < repeatWeeks; i++) {
+          const day = plusWeeks(dateIso, i);
+          const r = await createAppointment
+            .mutateAsync({
+              ...payload,
+              eventId: generateEventId(),
+              date: day,
+              start_iso: combineDateAndTime(day, values.startTime) ?? '',
+              end_iso: combineDateAndTime(day, values.endTime) ?? '',
+              booking_reminder: false,
+            })
+            .catch(() => null);
+          if (r?.status !== 'success') skipped.push(day);
+        }
+        if (skipped.length) {
+          Alert.alert('Some weeks were not booked', skipped.join('\n'));
+        }
         setSuccessOpen(true);
       } else if (res.status === 'unavailable') {
         setServerError(
@@ -573,6 +612,13 @@ export default function AppointmentNewScreen() {
               />
             </View>
           )}
+        />
+
+        <Select<number>
+          label="Repeat"
+          value={repeatWeeks}
+          options={REPEAT_OPTIONS}
+          onChange={setRepeatWeeks}
         />
       </View>
 

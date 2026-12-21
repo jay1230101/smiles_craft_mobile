@@ -30,9 +30,9 @@ export async function loginRequest(payload: LoginRequest): Promise<LoginResponse
     user: {
       user_id: data.userid,
       user_name: data.user ?? '',
-      role: (data.role ?? 'ASSISTANT') as Role,
+      role: String(data.role ?? 'ASSISTANT').toUpperCase() as Role,
       clinic_id: data.clinic_id ?? 0,
-      is_owner: data.is_owner ?? false,
+      is_owner: ['true', '1'].includes(String(data.is_owner)),
       specialty: data.specialty,
       email: payload.email,
     },

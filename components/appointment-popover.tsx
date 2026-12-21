@@ -1,10 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { deriveStatus, formatDoctorName, formatEventTime } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
+import { useQueryClient } from '@tanstack/react-query';
+import { cancelAppointmentRequest } from '@/api/cancellations';
+import { useBranchStore } from '@/store/branch';
 import { useActiveAppointmentStore } from '@/store/active-appointment';
 import { useEditEventStore } from '@/store/edit-event';
 import { useNewAppointmentStore } from '@/store/new-appointment';
@@ -23,6 +27,14 @@ export function AppointmentPopover({ event, onClose }: Props) {
   const setEditEvent = useEditEventStore((s) => s.setEvent);
   const setActiveEvent = useActiveAppointmentStore((s) => s.setEvent);
   const setNewAppointmentPrefill = useNewAppointmentStore((s) => s.setPrefill);
+  const locations = useBranchStore((s) => s.locations);
+  const queryClient = useQueryClient();
+  // true while the sheet shows the cancel reasons instead of the actions
+  const [choosingReason, setChoosingReason] = useState(false);
+  const close = () => {
+    setChoosingReason(false);
+    onClose();
+  };
 
   // The bottom sheet bypasses SafeAreaView, so on Android phones with a
   // gesture bar (Samsung S25 in particular) the action row sits flush
@@ -34,8 +46,7 @@ export function AppointmentPopover({ event, onClose }: Props) {
   if (!event) return null;
 
   // Cancelled appointments never reach this popover — the calendar swallows
-  // taps on them (matching the web app), so there is no cancel/reschedule
-  // action here at all.
+  // taps on them (matching the web app).
   const status = deriveStatus(event);
 
   const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
@@ -43,6 +54,22 @@ export function AppointmentPopover({ event, onClose }: Props) {
   const timeRange = `${formatEventTime(event.start)} - ${formatEventTime(event.end)}`;
   const procedure = event.extendedProps?.procedure ?? '';
   const doctor = formatDoctorName(event.doctor);
+  // Another clinician's patient (hidden by the backend): show only the time
+  // and "Book another at this time".
+  const masked = !!event.extendedProps?.masked;
+  const locationName =
+    locations.length > 1 ? locations.find((l) => l.id === event.location_id)?.name : undefined;
+
+  const cancelWithReason = (reason: string) => {
+    cancelAppointmentRequest({ id: event.extendedProps.mainId, reason })
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: ['appointments'], exact: false });
+        close();
+      })
+      .catch(() => Alert.alert('Could not cancel', 'Please try again.'));
+  };
+
+  const reasons = ['Patient request', 'Doctor unavailable', 'Rescheduled', 'No-show', 'Other'];
 
   const bookAnotherHere = () => {
     const start = new Date(event.start);
@@ -58,24 +85,24 @@ export function AppointmentPopover({ event, onClose }: Props) {
       doctorId: null,
       doctorName: null,
     });
-    onClose();
+    close();
     router.push('/appointment-new' as never);
   };
 
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={close}>
+      <Pressable style={styles.backdrop} onPress={close}>
         <Pressable style={styles.sheet} onPress={() => {}}>
           <View style={styles.handle} />
 
           <View style={styles.header}>
             <Text style={styles.title} numberOfLines={1}>
-              {fullName || 'Appointment'}
+              {masked ? 'Booked' : fullName || 'Appointment'}
             </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close"
-              onPress={onClose}
+              onPress={close}
               style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}>
               <Ionicons name="close" size={s(22)} color={colors.neutral[500]} />
             </Pressable>
@@ -84,7 +111,7 @@ export function AppointmentPopover({ event, onClose }: Props) {
           {/* Patient's medical history in red, directly under the name, so
               staff see allergies/conditions at a glance when they open an
               appointment. */}
-          {medicalHistory ? (
+          {medicalHistory && !masked ? (
             <Text style={styles.medicalHistory} numberOfLines={2}>
               {medicalHistory}
             </Text>
@@ -105,7 +132,7 @@ export function AppointmentPopover({ event, onClose }: Props) {
             keyboardShouldPersistTaps="handled">
             <View style={styles.detailsBlock}>
               <DetailRow icon="time-outline" label="Time" value={timeRange} />
-              {procedure ? (
+              {procedure && !masked ? (
                 <DetailRow icon="medical-outline" label="Treatment" value={procedure} />
               ) : null}
               {doctor ? (
@@ -114,60 +141,90 @@ export function AppointmentPopover({ event, onClose }: Props) {
               {event.extendedProps?.room ? (
                 <DetailRow icon="cube-outline" label="Room" value={event.extendedProps.room} />
               ) : null}
+              {locationName ? (
+                <DetailRow icon="location-outline" label="Location" value={locationName} />
+              ) : null}
             </View>
 
             {/* WhatsApp delivery status for the two messages the backend sends:
                 the booking confirmation and the automatic day-before reminder.
                 Mirrors the status the web calendar shows. */}
-            <WhatsAppStatusBlock ext={event.extendedProps} />
+            {!masked ? <WhatsAppStatusBlock ext={event.extendedProps} /> : null}
 
             <View style={styles.actionsBlock}>
-              <ActionButton
-                icon="duplicate-outline"
-                label="Book another at this time"
-                helper="Book a second appointment in the same slot"
-                onPress={bookAnotherHere}
-              />
-              <ActionButton
-                icon="add-circle-outline"
-                label="Orders"
-                onPress={() => {
-                  setActiveEvent(event);
-                  onClose();
-                  router.push('/orders' as never);
-                }}
-              />
-              <ActionButton
-                icon="chatbubbles-outline"
-                label="Schedule Future WhatsApp"
-                onPress={() => {
-                  setActiveEvent(event);
-                  onClose();
-                  router.push('/schedule-whatsapp' as never);
-                }}
-              />
-              <ActionButton
-                icon="create-outline"
-                label="Edit / Reschedule"
-                onPress={() => {
-                  setEditEvent(event);
-                  onClose();
-                  router.push('/appointment-edit' as never);
-                }}
-              />
-              <ActionButton
-                icon="library-outline"
-                label="Clinical history"
-                onPress={() => {
-                  setActiveEvent(event);
-                  onClose();
-                  router.push('/clinical-history' as never);
-                }}
-              />
-              {/* No staff-facing confirm or cancel action by design: an
-                  appointment is confirmed / cancelled only by the patient via
-                  the WhatsApp reminder (views.py:1506 is the sole writer of
-                  patient_confirmed). The status pill above reflects that. */}
+              {choosingReason ? (
+                <>
+                  {reasons.map((reason) => (
+                    <ActionButton
+                      key={reason}
+                      icon="close-circle-outline"
+                      label={reason}
+                      variant="danger"
+                      onPress={() => cancelWithReason(reason)}
+                    />
+                  ))}
+                  <ActionButton
+                    icon="arrow-back-outline"
+                    label="Keep appointment"
+                    onPress={() => setChoosingReason(false)}
+                  />
+                </>
+              ) : (
+                <>
+                  <ActionButton
+                    icon="duplicate-outline"
+                    label="Book another at this time"
+                    helper="Book a second appointment in the same slot"
+                    onPress={bookAnotherHere}
+                  />
+                  {!masked ? (
+                    <>
+                      <ActionButton
+                        icon="add-circle-outline"
+                        label="Orders"
+                        onPress={() => {
+                          setActiveEvent(event);
+                          close();
+                          router.push('/orders' as never);
+                        }}
+                      />
+                      <ActionButton
+                        icon="chatbubbles-outline"
+                        label="Schedule Future WhatsApp"
+                        onPress={() => {
+                          setActiveEvent(event);
+                          close();
+                          router.push('/schedule-whatsapp' as never);
+                        }}
+                      />
+                      <ActionButton
+                        icon="create-outline"
+                        label="Edit / Reschedule"
+                        onPress={() => {
+                          setEditEvent(event);
+                          close();
+                          router.push('/appointment-edit' as never);
+                        }}
+                      />
+                      <ActionButton
+                        icon="library-outline"
+                        label="Clinical history"
+                        onPress={() => {
+                          setActiveEvent(event);
+                          close();
+                          router.push('/clinical-history' as never);
+                        }}
+                      />
+                      <ActionButton
+                        icon="close-circle-outline"
+                        label="Cancel appointment"
+                        variant="danger"
+                        onPress={() => setChoosingReason(true)}
+                      />
+                    </>
+                  ) : null}
+                </>
+              )}
             </View>
           </ScrollView>
         </Pressable>
