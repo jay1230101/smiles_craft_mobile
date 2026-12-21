@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
 
 import { Button } from '@/components/button';
@@ -273,7 +273,18 @@ export default function AppointmentNewScreen() {
     };
 
     try {
-      const res = await createAppointment.mutateAsync(payload);
+      let res = await createAppointment.mutateAsync(payload);
+      // the doctor isn't at this location then: ask, as the web does
+      if (res.status === 'outside_week') {
+        const yes = await new Promise<boolean>((resolve) =>
+          Alert.alert('Doctor is not available on that day',
+            `${res.message}\nDo you still want to book an appointment?`, [
+              { text: 'No', style: 'cancel', onPress: () => resolve(false) },
+              { text: 'Yes, book', onPress: () => resolve(true) },
+            ], { cancelable: true, onDismiss: () => resolve(false) }));
+        if (!yes) return;
+        res = await createAppointment.mutateAsync({ ...payload, allow_outside_week: true });
+      }
       if (res.status === 'success') {
         setSuccessOpen(true);
       } else if (res.status === 'unavailable') {

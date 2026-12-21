@@ -104,9 +104,10 @@ export type CreateAppointmentRequest = {
   booking_reminder: boolean;
   room?: string; // only for specialties that use rooms
   color?: string;
+  allow_outside_week?: boolean; // book even outside the doctor's week
 };
 
 export type CreateAppointmentResponse = {
-  status: 'success' | 'unavailable' | 'error';
+  status: 'success' | 'unavailable' | 'outside_week' | 'error';
   message: string;
 };
