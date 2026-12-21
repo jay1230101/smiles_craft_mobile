@@ -392,49 +392,40 @@ export default function AppointmentNewScreen() {
 
       <View style={styles.divider} />
 
-      <View style={styles.patientBlock}>
-        <View style={styles.patientHeadRow}>
-          <Text style={styles.sectionLabel}>{t.Noun}</Text>
+      {selectedPatient || patientError ? (
+        <View style={styles.patientBlock}>
           {selectedPatient ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Change selected ${t.noun}`}
-              onPress={() => setSelectedPatient(null)}
-              style={({ pressed }) => [styles.swapBadge, pressed && styles.pressed]}>
-              <Ionicons name="swap-horizontal" size={ms(14)} color={colors.primary[500]} />
-              <Text style={styles.swapBadgeText}>Change</Text>
-            </Pressable>
-          ) : null}
-        </View>
-        {selectedPatient ? (
-          <>
-            <View style={styles.row}>
-              <ReadOnlyField label="Name" value={selectedPatient.name} style={styles.flex} />
+            <>
+              <View style={styles.patientHeadRow}>
+                <Text style={styles.sectionLabel}>{t.Noun}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Change selected ${t.noun}`}
+                  onPress={() => setSelectedPatient(null)}
+                  style={({ pressed }) => [styles.swapBadge, pressed && styles.pressed]}>
+                  <Ionicons name="swap-horizontal" size={ms(14)} color={colors.primary[500]} />
+                  <Text style={styles.swapBadgeText}>Change</Text>
+                </Pressable>
+              </View>
+              <View style={styles.row}>
+                <ReadOnlyField label="Name" value={selectedPatient.name} style={styles.flex} />
+                <ReadOnlyField
+                  label="Family"
+                  value={selectedPatient.family || '—'}
+                  style={styles.flex}
+                />
+              </View>
               <ReadOnlyField
-                label="Family"
-                value={selectedPatient.family || '—'}
-                style={styles.flex}
+                label="Date of birth"
+                value={formatDobDisplay(selectedPatient.dob || '') || '—'}
               />
-            </View>
-            <ReadOnlyField
-              label="Date of birth"
-              value={formatDobDisplay(selectedPatient.dob || '') || '—'}
-            />
-          </>
-        ) : (
-          <View style={styles.patientEmpty}>
-            <Ionicons name="person-add-outline" size={ms(20)} color={SUBTITLE_COLOR} />
-            <Text style={styles.patientEmptyText}>
-              Search above to pick the {t.noun} for this appointment.
-            </Text>
-          </View>
-        )}
-        {patientError ? <Text style={styles.fieldError}>{patientError}</Text> : null}
-      </View>
+            </>
+          ) : null}
+          {patientError ? <Text style={styles.fieldError}>{patientError}</Text> : null}
+        </View>
+      ) : null}
 
       <View style={styles.formBlock}>
-        <Text style={styles.sectionLabel}>Schedule</Text>
-
         <Controller
           control={control}
           name="date"
@@ -753,23 +744,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  patientEmpty: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border.default,
-    backgroundColor: colors.background.surface,
-  },
-  patientEmptyText: {
-    ...typography.body.medium,
-    color: SUBTITLE_COLOR,
-    flex: 1,
   },
   swapBadge: {
     flexDirection: 'row',
