@@ -29,6 +29,7 @@ import { DEMO_MODE, getMockCalendarEvents } from '@/lib/mock-appointments';
 import { ms, s } from '@/lib/responsive';
 import { useAuthStore } from '@/store/auth';
 import { useBranchStore } from '@/store/branch';
+import { useCalendarZoomStore } from '@/store/calendar-zoom';
 import { useDoctorFilterStore } from '@/store/doctor-filter';
 import { useEditEventStore } from '@/store/edit-event';
 import { useNewAppointmentStore } from '@/store/new-appointment';
@@ -48,6 +49,7 @@ export default function CalendarScreen() {
   const setEditEvent = useEditEventStore((s) => s.setEvent);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [view, setView] = useState<CalendarView>('Day');
+  const { zoomIn, zoomOut } = useCalendarZoomStore();
   // When the user drills from Week into Day to book, remember to send them back
   // to Week once they return from the booking screen (client request). Cleared
   // if they change the view themselves in the meantime.
@@ -56,6 +58,8 @@ export default function CalendarScreen() {
   const selectedDoctorId = useDoctorFilterStore((s) => s.selectedDoctorId);
   const setSelectedDoctorId = useDoctorFilterStore((s) => s.setSelectedDoctorId);
   const multiBranch = useBranchStore((s) => s.locations.length > 1);
+  const branchSelected = useBranchStore((s) => s.selected);
+  const branchList = useBranchStore((s) => s.locations);
   const bottomTabHeight = useBottomTabBarHeight();
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
 
@@ -168,8 +172,14 @@ export default function CalendarScreen() {
 
   const allEvents = useMemo<BackendEvent[]>(() => {
     if (DEMO_MODE) return getMockCalendarEvents();
-    return liveEvents ?? [];
-  }, [liveEvents]);
+    const list = liveEvents ?? [];
+    if (branchSelected !== 'all') return list;
+    // "All Branches": add the branch name so each card shows where it is.
+    return list.map((e) => {
+      const branch = branchList.find((b) => b.id === e.location_id)?.name;
+      return branch ? { ...e, extendedProps: { ...e.extendedProps, branch } } : e;
+    });
+  }, [liveEvents, branchSelected, branchList]);
 
   const events = useMemo<BackendEvent[]>(() => {
     if (!showDoctorPicker || selectedDoctorId === null) return allEvents;
@@ -378,11 +388,34 @@ export default function CalendarScreen() {
             style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
             <Ionicons name="chevron-forward" size={s(20)} color={colors.neutral[500]} />
           </Pressable>
+          {/* search all appointments, past and future */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Search appointments"
+            onPress={() => router.push('/appointments-search' as never)}
+            hitSlop={12}
+            style={({ pressed }) => [styles.searchBtn, pressed && styles.pressed]}>
+            <Ionicons name="search" size={s(20)} color={colors.neutral[500]} />
+          </Pressable>
         </View>
 
-      {multiBranch || !isOnToday ? (
+      {multiBranch || !isOnToday || view !== 'Month' ? (
         <View style={styles.subRow}>
-          <View style={styles.subRowSide} />
+          {/* zoom the Day / Week grid */}
+          <View style={[styles.subRowSide, styles.zoomRow]}>
+            {view !== 'Month' ? (
+              <>
+                <Pressable accessibilityRole="button" accessibilityLabel="Zoom out" onPress={zoomOut} hitSlop={8}
+                  style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
+                  <Ionicons name="remove-circle-outline" size={s(22)} color={colors.neutral[500]} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Zoom in" onPress={zoomIn} hitSlop={8}
+                  style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
+                  <Ionicons name="add-circle-outline" size={s(22)} color={colors.neutral[500]} />
+                </Pressable>
+              </>
+            ) : null}
+          </View>
           {!isOnToday ? (
             <Pressable
               accessibilityRole="button"
@@ -728,6 +761,8 @@ const styles = StyleSheet.create({
   chevron: {
     padding: spacing.xs,
   },
+  searchBtn: { position: 'absolute', right: 0, padding: spacing.xs },
+  zoomRow: { flexDirection: 'row' },
   pressed: {
     opacity: 0.6,
   },

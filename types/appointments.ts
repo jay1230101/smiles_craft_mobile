@@ -22,6 +22,7 @@ export type BackendEvent = {
     whatsappApptStatus?: string | null;
     isAppointmentConfirmed: boolean;
     isAppointmentCancelled: boolean;
+    cancelledBy?: string | null; // "clinic" or "patient"
     mainId: number;
     // Patient's medical history (stored in the `allergy` column server-side).
     // /getAllEvents and the socket appointment events already carry it as
@@ -37,7 +38,13 @@ export type BackendEvent = {
     show_esthetic_field?: boolean;
     room?: string | null;
     color?: string | null;
+    // Branch name, added on the phone in "All Branches" view only.
+    branch?: string;
+    // True when the backend hid this appointment from the user (another
+    // clinician's patient): no name, no details, no actions but "Book another".
+    masked?: boolean;
   };
+  location_id?: number | null;
 };
 
 export type GetAllEventsResponse = {

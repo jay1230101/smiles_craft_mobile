@@ -282,5 +282,11 @@ function pickReceiptNumber(encounters: BillEncounter[]): string {
   return `RCT-${Date.now().toString().slice(-6)}`;
 }
 
+// Same call as the web cashier's delete (Pay.jsx): removes the charge and the record.
+export async function deleteEncounterRequest(id: number, remainingIds: number[], patientId: number) {
+  const { data } = await apiClient.post('/delete-encounter', { id, remainingIds, patientId });
+  return data as { message?: string };
+}
+
 // Re-export for callers that need the receipt shape locally.
 export type { BillReceiptData, BillPatient };

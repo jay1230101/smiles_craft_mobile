@@ -23,6 +23,15 @@ export async function getAllEventsRequest(): Promise<BackendEvent[]> {
   return rows.map((e) => ({ ...e, resourceId: toNumber(e.resourceId) }));
 }
 
+// Search all appointments (past and future) by name, family name or phone.
+export async function searchEventsRequest(q: string): Promise<BackendEvent[]> {
+  const { data } = await apiClient.get<GetAllEventsResponse>(endpoints.calendar.list, {
+    params: { q },
+  });
+  const rows = Array.isArray(data?.data) ? data.data : [];
+  return rows.map((e) => ({ ...e, resourceId: toNumber(e.resourceId) }));
+}
+
 export async function updateAppointmentRequest(
   payload: UpdateAppointmentRequest,
 ): Promise<UpdateAppointmentResponse> {

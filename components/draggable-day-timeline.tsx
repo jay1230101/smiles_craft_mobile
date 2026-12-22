@@ -11,6 +11,7 @@ import Animated, {
 
 import { deriveStatus, formatDoctorName, formatEventTime } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
+import { useCalendarZoomStore } from '@/store/calendar-zoom';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { BackendEvent } from '@/types/appointments';
 
@@ -76,7 +77,8 @@ export function DraggableDayTimeline({
   onReschedule,
 }: Props) {
   const safeSlotMinutes = slotMinutes > 0 ? slotMinutes : 60;
-  const slotPx = Math.max(MIN_SLOT_HEIGHT, (HOUR_HEIGHT * safeSlotMinutes) / 60);
+  const zoom = useCalendarZoomStore((st) => st.zoom);
+  const slotPx = Math.max(MIN_SLOT_HEIGHT, (HOUR_HEIGHT * safeSlotMinutes) / 60) * zoom;
 
   const slots = useMemo(() => {
     // Slot start times in minutes-since-midnight, from dayStart up to (but not
@@ -355,11 +357,13 @@ function DraggableEventCard({
             backgroundColor: palette.bg,
             borderLeftColor: palette.border,
           },
+          // last of a weekly series: orange border, same as the web
+          event.extendedProps?.procedure?.includes('LAST of') && styles.lastVisit,
           animStyle,
         ]}>
         <View style={[styles.statusDot, { backgroundColor: palette.dot }]} />
         <Text style={[styles.eventName, ink]} numberOfLines={1}>
-          {[event.extendedProps?.room, fullName].filter(Boolean).join(' . ') || 'Unknown'}
+          {[event.extendedProps?.branch, event.extendedProps?.room, fullName].filter(Boolean).join(' . ') || 'Unknown'}
         </Text>
         {showSecondary ? (
           <Text style={[allDoctorsView ? styles.eventName : styles.eventTime, ink]} numberOfLines={1}>
@@ -482,6 +486,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
+  lastVisit: { borderWidth: 3, borderColor: '#ff9800', borderLeftColor: '#ff9800' },
   eventCard: {
     position: 'absolute',
     // left + width are set inline per-event so overlapping cards lay out

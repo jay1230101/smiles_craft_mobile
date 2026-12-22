@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -31,6 +31,7 @@ export default function ReportsScreen() {
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
   const queryClient = useQueryClient();
   const multiBranch = useBranchStore((s) => s.locations.length > 1);
+  const router = useRouter();
 
   // Reports data is also edited on the web (new treatments, expenses, whole new
   // months). The tab stays mounted while the user is elsewhere in the app, so
@@ -75,10 +76,13 @@ export default function ReportsScreen() {
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
           <Text style={styles.title}>Reports</Text>
-          <Text style={styles.subtitle}>Clinic performance and financial reports</Text>
         </View>
         {multiBranch ? <BranchSwitcher variant="chip" /> : null}
       </View>
+      <Pressable onPress={() => router.push('/expenses' as never)} style={styles.expenseBtn}>
+        <Ionicons name="wallet-outline" size={s(18)} color={colors.primary[500]} />
+        <Text style={styles.expenseText}>Expenses</Text>
+      </Pressable>
 
       {isListLoading ? (
         <View style={styles.center}>
@@ -396,6 +400,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
+  expenseBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
+  expenseText: { ...typography.label.medium, color: colors.primary[500] },
   headerText: {
     flex: 1,
     gap: spacing.xs,

@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { deleteEncounterRequest } from '@/api/billing';
 import { Screen } from '@/components/screen';
 import { useBillDetail } from '@/hooks/use-bill-detail';
 import { useTerminology } from '@/hooks/use-terminology';
@@ -22,6 +24,7 @@ export default function BillDetailScreen() {
 
   const { data, isLoading, isError, refetch, isRefetching } = useBillDetail(patientId);
   const t = useTerminology();
+  const queryClient = useQueryClient();
 
   if (patientId === null) {
     return <Redirect href="/(tabs)/billing" />;
@@ -31,6 +34,25 @@ export default function BillDetailScreen() {
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/billing');
     clear();
+  };
+
+  const deleteLine = (enc: BillEncounter) => {
+    Alert.alert('Delete procedure', `Delete "${enc.procedure}" from the record?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          const remaining = (data?.encounters ?? []).filter((e) => e.id !== enc.id);
+          try {
+            await deleteEncounterRequest(enc.id, remaining.map((e) => e.id), patientId);
+            queryClient.invalidateQueries({ queryKey: ['bills'] });
+          } catch {
+            Alert.alert('Could not delete', 'Please try again.');
+          }
+        },
+      },
+    ]);
   };
 
   const openRecordPayment = () => {
@@ -105,7 +127,7 @@ export default function BillDetailScreen() {
 
           <View style={styles.list}>
             {data.encounters.map((enc) => (
-              <EncounterCard key={enc.id} encounter={enc} />
+              <EncounterCard key={enc.id} encounter={enc} onDelete={() => deleteLine(enc)} />
             ))}
           </View>
 
@@ -125,7 +147,7 @@ export default function BillDetailScreen() {
   );
 }
 
-function EncounterCard({ encounter }: { encounter: BillEncounter }) {
+function EncounterCard({ encounter, onDelete }: { encounter: BillEncounter; onDelete: () => void }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardHead}>
@@ -133,6 +155,9 @@ function EncounterCard({ encounter }: { encounter: BillEncounter }) {
           {encounter.procedure}
         </Text>
         <Text style={styles.cardTooth}>{encounter.toothNumber || '—'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Delete procedure" onPress={onDelete} hitSlop={8}>
+          <Ionicons name="trash-outline" size={ms(18)} color={colors.danger[500]} />
+        </Pressable>
       </View>
       <View style={styles.cardMetaRow}>
         <Text style={styles.cardMeta}>{encounter.doctor}</Text>

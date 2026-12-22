@@ -473,17 +473,15 @@ function EditForm({
               emptyMessage="No rooms for this branch. Add them on the web: Admin → Locations." />
           )} />
         ) : null}
-        {useRooms ? (
-          <Controller control={control} name="color" render={({ field }) => (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {ROOM_COLORS.map((c) => (
-                <Pressable key={c} accessibilityLabel={`Colour ${c}`} onPress={() => field.onChange(c)}
-                  style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c,
-                    borderWidth: 3, borderColor: field.value === c ? '#000' : 'transparent' }} />
-              ))}
-            </View>
-          )} />
-        ) : null}
+        <Controller control={control} name="color" render={({ field }) => (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {ROOM_COLORS.map((c) => (
+              <Pressable key={c} accessibilityLabel={`Colour ${c}`} onPress={() => field.onChange(c)}
+                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c,
+                  borderWidth: 3, borderColor: field.value === c ? '#000' : 'transparent' }} />
+            ))}
+          </View>
+        )} />
 
         <Controller
           control={control}

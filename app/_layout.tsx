@@ -134,6 +134,18 @@ export default function RootLayout() {
             name="patient-files"
             options={{ headerShown: false, presentation: 'modal' }}
           />
+          <Stack.Screen
+            name="appointments-search"
+            options={{ headerShown: false, presentation: 'modal' }}
+          />
+          <Stack.Screen
+            name="expense-new"
+            options={{ headerShown: false, presentation: 'modal' }}
+          />
+          <Stack.Screen
+            name="expenses"
+            options={{ headerShown: false, presentation: 'modal' }}
+          />
         </Stack>
             <StatusBar style="auto" />
           </ThemeProvider>

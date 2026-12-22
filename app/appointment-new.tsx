@@ -287,7 +287,7 @@ export default function AppointmentNewScreen() {
       doctor_name: doctorName,
       booking_reminder: values.bookingReminder,
       room: useRooms ? values.room : undefined,
-      color: useRooms && values.color ? values.color : undefined,
+      color: values.color || undefined,
     };
 
     try {
@@ -317,6 +317,10 @@ export default function AppointmentNewScreen() {
               start_iso: combineDateAndTime(day, values.startTime) ?? '',
               end_iso: combineDateAndTime(day, values.endTime) ?? '',
               booking_reminder: false,
+              // same label as the web on the last visit
+              proc: i === repeatWeeks - 1
+                ? `${payload.proc} . LAST of ${repeatWeeks} weekly visits`
+                : payload.proc,
             })
             .catch(() => null);
           if (r?.status !== 'success') skipped.push(day);
@@ -559,27 +563,25 @@ export default function AppointmentNewScreen() {
           />
         ) : null}
 
-        {useRooms ? (
-          <Controller
-            control={control}
-            name="color"
-            render={({ field }) => (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                {ROOM_COLORS.map((c) => (
-                  <Pressable
-                    key={c}
-                    accessibilityLabel={`Colour ${c}`}
-                    onPress={() => field.onChange(c)}
-                    style={{
-                      width: 32, height: 32, borderRadius: 16, backgroundColor: c,
-                      borderWidth: 3, borderColor: field.value === c ? '#000' : 'transparent',
-                    }}
-                  />
-                ))}
-              </View>
-            )}
-          />
-        ) : null}
+        <Controller
+          control={control}
+          name="color"
+          render={({ field }) => (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {ROOM_COLORS.map((c) => (
+                <Pressable
+                  key={c}
+                  accessibilityLabel={`Colour ${c}`}
+                  onPress={() => field.onChange(c)}
+                  style={{
+                    width: 32, height: 32, borderRadius: 16, backgroundColor: c,
+                    borderWidth: 3, borderColor: field.value === c ? '#000' : 'transparent',
+                  }}
+                />
+              ))}
+            </View>
+          )}
+        />
 
         <Controller
           control={control}

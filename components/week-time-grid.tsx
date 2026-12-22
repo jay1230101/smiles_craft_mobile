@@ -11,6 +11,7 @@ import Animated, {
 import { useTerminology } from '@/hooks/use-terminology';
 import { deriveStatus, eventsForDate, formatEventTime, todayYMD } from '@/lib/appointments';
 import { ms, s, screenWidth } from '@/lib/responsive';
+import { useCalendarZoomStore } from '@/store/calendar-zoom';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { BackendEvent } from '@/types/appointments';
 
@@ -78,7 +79,8 @@ export function WeekTimeGrid({
   onReschedule,
 }: Props) {
   const safeSlot = slotMinutes > 0 ? slotMinutes : 60;
-  const slotPx = Math.max(MIN_SLOT_PX, (HOUR_HEIGHT * safeSlot) / 60);
+  const zoom = useCalendarZoomStore((st) => st.zoom);
+  const slotPx = Math.max(MIN_SLOT_PX, (HOUR_HEIGHT * safeSlot) / 60) * zoom;
 
   const slots = useMemo(() => {
     const start = dayStartHour * 60;
@@ -305,7 +307,7 @@ function WeekEventCard({
   };
 
   const panGesture = Gesture.Pan()
-    .enabled(!isCancelled)
+    .enabled(!isCancelled && !event.extendedProps?.masked)
     .activateAfterLongPress(LONG_PRESS_MS)
     .shouldCancelWhenOutside(false)
     .onStart(() => {
@@ -351,8 +353,10 @@ function WeekEventCard({
   });
 
   const c = event.extendedProps?.color;
-  const palette = c ? { border: c, bg: c, dot: c } : paletteForStatus(deriveStatus(event));
-  const ink = c ? { color: '#FFFFFF' } : null; // white text on a solid colour
+  const cancelled = deriveStatus(event) === 'cancelled';
+  const grey = { border: colors.danger[500], bg: colors.neutral[200], dot: colors.danger[500] };
+  const palette = cancelled ? grey : c ? { border: c, bg: c, dot: c } : paletteForStatus(deriveStatus(event));
+  const ink = c || cancelled ? { color: '#FFFFFF' } : null; // white text
   const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
 
   return (
@@ -370,14 +374,16 @@ function WeekEventCard({
             backgroundColor: palette.bg,
             borderLeftColor: palette.border,
           },
+          // last of a weekly series: orange border, same as the web
+          event.extendedProps?.procedure?.includes('LAST of') && styles.lastVisit,
           animStyle,
         ]}>
         <Text style={[styles.eventName, ink]} numberOfLines={height >= s(34) ? 2 : 1}>
-          {[event.extendedProps?.room, fullName].filter(Boolean).join(' . ') || 'Unknown'}
+          {[event.extendedProps?.branch, event.extendedProps?.room, fullName].filter(Boolean).join(' . ') || 'Unknown'}
         </Text>
         {height >= s(42) ? (
           <Text style={[styles.eventTime, ink]} numberOfLines={1}>
-            {formatEventTime(event.start)}
+            {cancelled ? `Cancelled by ${event.extendedProps?.cancelledBy || 'clinic'}` : formatEventTime(event.start)}
           </Text>
         ) : null}
       </Animated.View>
@@ -565,6 +571,7 @@ const styles = StyleSheet.create({
   hourLineMinor: {
     opacity: 0.4,
   },
+  lastVisit: { borderWidth: 3, borderColor: '#ff9800', borderLeftColor: '#ff9800' },
   eventCard: {
     position: 'absolute',
     borderLeftWidth: 3,
