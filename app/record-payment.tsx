@@ -199,7 +199,7 @@ export default function RecordPaymentScreen() {
 
           <Text style={styles.sectionHeading}>Payment Method</Text>
           <View style={styles.methodRow}>
-            {(['cash', 'card'] as const).map((m) => {
+            {(['cash', 'card', 'whish'] as const).map((m) => {
               const active = method === m;
               return (
                 <Pressable
@@ -209,12 +209,12 @@ export default function RecordPaymentScreen() {
                   onPress={() => setMethod(m)}
                   style={[styles.methodBtn, active && styles.methodBtnActive]}>
                   <Ionicons
-                    name={m === 'cash' ? 'cash-outline' : 'card-outline'}
+                    name={m === 'cash' ? 'cash-outline' : m === 'card' ? 'card-outline' : 'phone-portrait-outline'}
                     size={ms(16)}
                     color={active ? '#FFFFFF' : SUBTITLE_COLOR}
                   />
                   <Text style={[styles.methodLabel, active && styles.methodLabelActive]}>
-                    {m === 'cash' ? 'Cash' : 'Card'}
+                    {m === 'cash' ? 'Cash' : m === 'card' ? 'Card' : 'Whish'}
                   </Text>
                 </Pressable>
               );

@@ -194,7 +194,7 @@ function formatMoney(n: number, currency: string): string {
 }
 
 function formatMethod(method?: string): string {
-  return method === 'card' ? 'Card' : 'Cash';
+  return method === 'card' ? 'Card' : method === 'whish' ? 'Whish' : 'Cash';
 }
 
 function formatDate(iso: string): string {

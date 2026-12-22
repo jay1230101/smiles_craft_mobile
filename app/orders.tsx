@@ -68,6 +68,9 @@ export default function OrdersScreen() {
   const [productIds, setProductIds] = useState<number[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // a package session is saved at once: the footer then offers "Close"
+  const [sessionUsed, setSessionUsed] = useState(false);
+  const canSubmit = staged.length > 0 || Object.keys(statusUpdates).length > 0;
   const [successOpen, setSuccessOpen] = useState(false);
   const [quantity, setQuantity] = useState<string>('1');
   const [firstSession, setFirstSession] = useState(true);
@@ -474,7 +477,10 @@ export default function OrdersScreen() {
         <PhysioPackagesCard
           packages={packages}
           bookingId={event.extendedProps?.mainId ?? Number(event.id)}
-          onChanged={() => packagesQuery.refetch()}
+          onChanged={() => {
+            setSessionUsed(true);
+            packagesQuery.refetch();
+          }}
         />
       ) : null}
 
@@ -637,19 +643,21 @@ export default function OrdersScreen() {
 
       <View style={styles.actions}>
         <Button
-          label="Cancel"
-          variant="secondary"
+          label={sessionUsed && !canSubmit ? 'Close' : 'Cancel'}
+          variant={sessionUsed && !canSubmit ? 'primary' : 'secondary'}
           onPress={goBack}
           fullWidth={false}
           style={styles.flex1}
         />
-        <Button
-          label="Submit"
-          loading={submitMutation.isPending}
-          onPress={onSubmit}
-          fullWidth={false}
-          style={styles.flex1}
-        />
+        {!sessionUsed || canSubmit ? (
+          <Button
+            label="Submit"
+            loading={submitMutation.isPending}
+            onPress={onSubmit}
+            fullWidth={false}
+            style={styles.flex1}
+          />
+        ) : null}
       </View>
 
       <ConfirmDialog

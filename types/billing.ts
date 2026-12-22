@@ -99,7 +99,7 @@ export type GetPatientBillingResponse = {
   procedures: PatientBillingProcedure[];
 };
 
-export type PaymentMethod = 'cash' | 'card' | 'bank_transfer' | 'other';
+export type PaymentMethod = 'cash' | 'card' | 'whish' | 'bank_transfer' | 'other';
 
 export type RecordPaymentInput = {
   patient_id: number;
