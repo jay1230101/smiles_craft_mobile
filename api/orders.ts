@@ -62,8 +62,12 @@ function normalizeVisits(data: VisitsHistoryResponse): VisitsHistoryResponse {
   };
 }
 
-export async function getProcedureInitRequest(): Promise<ProcedureInitResponse> {
-  const { data } = await apiClient.get<ProcedureInitResponse>(endpoints.orders.init);
+export async function getProcedureInitRequest(
+  locationId?: number | null,
+): Promise<ProcedureInitResponse> {
+  const { data } = await apiClient.get<ProcedureInitResponse>(endpoints.orders.init, {
+    params: locationId ? { location_id: locationId } : undefined,
+  });
   return normalizeProcedureInit(data);
 }
 

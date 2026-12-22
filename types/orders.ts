@@ -10,6 +10,7 @@ export type ProcedureCatalogItem = {
   clinic_name?: string;
   user_name?: string;
   user_id?: string;
+  specialty?: string | number | null;
 };
 
 export type ToothItem = {
@@ -72,6 +73,10 @@ export type StagedProcedure = {
   status: string;
   visitNotes: string;
   currency: string;
+  quantity: number;
+  product_id?: number;
+  productName?: string;
+  package_first_session?: boolean;
 };
 
 // Status change request for an existing in-process procedure (from the
@@ -122,6 +127,10 @@ export type TreatmentPlanProcedure = {
   bookingRandomCreatedId: string;
   clinicName: string;
   addingNewProcId: string;
+  quantity?: number;
+  product_id?: number;
+  productName?: string;
+  package_first_session?: boolean;
 };
 
 export type TreatmentPlanResponse = {

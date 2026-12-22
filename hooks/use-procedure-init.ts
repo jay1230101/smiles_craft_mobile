@@ -10,9 +10,9 @@ import {
 } from '@/lib/mock-orders';
 import type { ProcedureInitResponse } from '@/types/orders';
 
-export function useProcedureInit() {
+export function useProcedureInit(locationId?: number | null) {
   return useQuery<ProcedureInitResponse['data']>({
-    queryKey: ['orders', 'init'],
+    queryKey: ['orders', 'init', locationId ?? null],
     queryFn: async () => {
       if (DEMO_MODE) {
         return {
@@ -22,7 +22,7 @@ export function useProcedureInit() {
           show_tooth: MOCK_SHOW_TOOTH,
         };
       }
-      const res = await getProcedureInitRequest();
+      const res = await getProcedureInitRequest(locationId);
       return res.data;
     },
     staleTime: 5 * 60 * 1000,

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { getEsthetics } from '@/api/physio';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Screen } from '@/components/screen';
@@ -45,7 +47,7 @@ export default function OrdersScreen() {
   const clearEvent = useActiveAppointmentStore((s) => s.clear);
   const user = useAuthStore((s) => s.user);
 
-  const { data: init, isLoading: initLoading } = useProcedureInit();
+  const { data: init, isLoading: initLoading } = useProcedureInit(event?.location_id);
   const { data: pending, isLoading: pendingLoading } = usePendingProcedures(
     event?.patientId ?? null,
     event?.resourceId ?? null,
@@ -61,16 +63,38 @@ export default function OrdersScreen() {
   const [visitNotes, setVisitNotes] = useState<string>('');
   const [staged, setStaged] = useState<StagedProcedure[]>([]);
   const [statusUpdates, setStatusUpdates] = useState<Record<number, string>>({});
+  const [productIds, setProductIds] = useState<number[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successOpen, setSuccessOpen] = useState(false);
 
+  // Esthetic doctors (and "Product sale") bill per product, like the web's
+  // OrdersModal: the price is the sum of the chosen products.
+  const showEsthetic = event?.extendedProps?.show_esthetic_field ?? false;
+  const isSale =
+    init?.procedures.find((p) => p.procedure_id === procedureId)?.description === 'Product sale';
+  const pickProducts = showEsthetic || isSale;
+  const { data: products = [] } = useQuery({
+    queryKey: ['esthetics', showEsthetic ? 'all' : 'retail'],
+    queryFn: () => getEsthetics(showEsthetic ? undefined : 'retail'),
+    enabled: pickProducts,
+  });
+  const chosenProducts = products.filter((p) => productIds.includes(p.id));
+
   // Auto-fill price when procedure is selected. Mirrors the web behaviour.
   useEffect(() => {
+    if (pickProducts) return;
     if (!procedureId || !init) return;
     const found = init.procedures.find((p) => p.procedure_id === procedureId);
     if (found) setPrice(String(found.price));
-  }, [procedureId, init]);
+  }, [procedureId, init, pickProducts]);
+
+  // Product mode: price = sum of the chosen products.
+  useEffect(() => {
+    if (!pickProducts) return;
+    const sum = chosenProducts.reduce((a, p) => a + p.price, 0);
+    setPrice(sum ? String(sum) : '');
+  }, [pickProducts, productIds, products]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const procedureOptions: SelectOption<string>[] = useMemo(
     () =>
@@ -155,13 +179,22 @@ export default function OrdersScreen() {
     setDiscount('0');
     setStatus(null);
     setVisitNotes('');
+    setProductIds([]);
     setFormError(null);
+  };
+
+  const toggleProduct = (id: number) => {
+    setProductIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const addStaged = () => {
     setFormError(null);
     if (!selectedProcedure) {
       setFormError('Please select a procedure');
+      return;
+    }
+    if (pickProducts) {
+      addProducts(selectedProcedure);
       return;
     }
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
@@ -191,8 +224,49 @@ export default function OrdersScreen() {
       status: rowStatus,
       visitNotes,
       currency: selectedProcedure.currency,
+      quantity: 1,
     };
     setStaged((prev) => [...prev, row]);
+    resetForm();
+  };
+
+  // One row per chosen product, as the web does. A sale has no tooth and is
+  // recorded as completed.
+  const addProducts = (proc: NonNullable<typeof selectedProcedure>) => {
+    if (chosenProducts.length === 0) {
+      setFormError('Please select at least one product');
+      return;
+    }
+    const cheapest = Math.min(...chosenProducts.map((p) => p.price));
+    if (numericDiscount > cheapest) {
+      setFormError(`Discount cannot be more than ${formatAmount(cheapest)}`);
+      return;
+    }
+    if (!isSale && showTooth && !status) {
+      setFormError('Please select a status');
+      return;
+    }
+    if (!isSale && showTooth && !toothCode) {
+      setFormError('Please select a tooth');
+      return;
+    }
+    const tooth = isSale ? '' : init?.toothlist.find((t) => t.code === toothCode)?.description ?? '';
+    const rowStatus = isSale || !showTooth ? DEFAULT_NON_DENTAL_STATUS : status ?? '';
+    const rows: StagedProcedure[] = chosenProducts.map((p, i) => ({
+      key: `${proc.procedure_id}-${p.id}-${Date.now()}-${i}`,
+      procedure_id: proc.procedure_id,
+      procDescription: proc.description,
+      procPrice: p.price,
+      selectedTooth: tooth,
+      discount: numericDiscount,
+      status: rowStatus,
+      visitNotes,
+      currency: proc.currency,
+      quantity: 1,
+      product_id: p.id,
+      productName: p.name,
+    }));
+    setStaged((prev) => [...prev, ...rows]);
     resetForm();
   };
 
@@ -235,6 +309,10 @@ export default function OrdersScreen() {
       bookingRandomCreatedId: String(mainId),
       clinicName,
       addingNewProcId: `${row.procedure_id}-${i}-${Date.now()}`,
+      quantity: row.quantity,
+      product_id: row.product_id,
+      productName: row.productName,
+      package_first_session: row.package_first_session,
     }));
 
     const inProcessPayload: StatusUpdateRequest[] = (pending?.procedures ?? [])
@@ -307,6 +385,28 @@ export default function OrdersScreen() {
       editable={false}
     />
   );
+  // Product chips, shown under the procedure for esthetic doctors / sales.
+  const productsField = pickProducts ? (
+    <View style={styles.chipWrap}>
+      <Text style={styles.sectionTitle}>Products</Text>
+      <View style={styles.chipRow}>
+        {products.map((p) => {
+          const on = productIds.includes(p.id);
+          return (
+            <Pressable
+              key={p.id}
+              onPress={() => toggleProduct(p.id)}
+              style={[styles.chip, on && styles.chipOn]}>
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>
+                {p.name} · {formatAmount(p.price)}
+              </Text>
+            </Pressable>
+          );
+        })}
+        {products.length === 0 ? <Text style={styles.stagedMeta}>No products</Text> : null}
+      </View>
+    </View>
+  ) : null;
   const discountField = (
     <TextInput
       label="Discount"
@@ -374,6 +474,8 @@ export default function OrdersScreen() {
           </>
         )}
 
+        {productsField}
+
         <View style={styles.netPriceRow}>
           <Text style={styles.netPriceLabel}>Net Price</Text>
           <Text style={styles.netPriceValue}>
@@ -423,7 +525,7 @@ export default function OrdersScreen() {
               <View key={row.key} style={styles.stagedRow}>
                 <View style={styles.stagedTextBlock}>
                   <Text style={styles.stagedProc} numberOfLines={1}>
-                    {row.procDescription}
+                    {row.productName ? `${row.procDescription} · ${row.productName}` : row.procDescription}
                   </Text>
                   <Text style={styles.stagedMeta} numberOfLines={1}>
                     {row.selectedTooth || '—'} · {row.status.replace(/_/g, ' ')}
@@ -667,6 +769,32 @@ const styles = StyleSheet.create({
   },
   flex2: {
     flex: 2,
+  },
+  chipWrap: {
+    gap: spacing.sm,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+  },
+  chipOn: {
+    backgroundColor: colors.primary[500],
+    borderColor: colors.primary[500],
+  },
+  chipText: {
+    ...typography.body.small,
+    color: colors.text.primary,
+  },
+  chipTextOn: {
+    color: '#FFFFFF',
   },
   addBtn: {
     alignSelf: 'flex-start',

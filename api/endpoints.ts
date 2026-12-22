@@ -90,6 +90,13 @@ export const endpoints = {
     submit: '/treatment-plan',
     visits: '/getVisitsHistory',
   },
+  // Esthetic products (?kind=retail for product sale) and physio packages.
+  esthetics: '/get_esthetics',
+  physio: {
+    packages: '/physio-packages',
+    use: '/physio-package-use',
+    undo: '/physio-package-undo',
+  },
   reminders: {
     templates: '/getActiveTemplates',
     store: '/store_reminders',
