@@ -14,7 +14,8 @@ export type MobilePageKey =
   | 'billing'
   | 'financial_reports'
   | 'patient_chats'
-  | 'documentation';
+  | 'documentation'
+  | 'physio_package_undo';
 
 // Raw response: every page -> 0 | 1 (sometimes true/false). Unknown keys are
 // tolerated so a backend addition never breaks the parse.

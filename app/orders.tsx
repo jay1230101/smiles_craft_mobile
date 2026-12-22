@@ -10,9 +10,11 @@ import {
   View,
 } from 'react-native';
 
-import { getEsthetics } from '@/api/physio';
+import { getEsthetics, getPackages } from '@/api/physio';
 import { Button } from '@/components/button';
+import { Checkbox } from '@/components/checkbox';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { PhysioPackagesCard } from '@/components/physio-packages-card';
 import { Screen } from '@/components/screen';
 import { Select, type SelectOption } from '@/components/select';
 import { TextInput } from '@/components/text-input';
@@ -67,6 +69,8 @@ export default function OrdersScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successOpen, setSuccessOpen] = useState(false);
+  const [quantity, setQuantity] = useState<string>('1');
+  const [firstSession, setFirstSession] = useState(true);
 
   // Esthetic doctors (and "Product sale") bill per product, like the web's
   // OrdersModal: the price is the sum of the chosen products.
@@ -96,13 +100,17 @@ export default function OrdersScreen() {
     setPrice(sum ? String(sum) : '');
   }, [pickProducts, productIds, products]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Like the web: list only the doctor's specialty (and general) procedures.
+  const spec = event?.extendedProps?.specialty;
   const procedureOptions: SelectOption<string>[] = useMemo(
     () =>
-      (init?.procedures ?? []).map((p) => ({
-        value: p.procedure_id,
-        label: `${p.description} — ${p.price} ${p.currency}`,
-      })),
-    [init?.procedures],
+      (init?.procedures ?? [])
+        .filter((p) => !spec || p.specialty == null || String(p.specialty) === String(spec))
+        .map((p) => ({
+          value: p.procedure_id,
+          label: `${p.description} — ${p.price} ${p.currency}`,
+        })),
+    [init?.procedures, spec],
   );
 
   const toothOptions: SelectOption<number>[] = useMemo(
@@ -133,6 +141,13 @@ export default function OrdersScreen() {
     setStatus(completed ? completed.value : statusOptions[0].value);
   }, [statusOptions, status]);
 
+  // Physio packages of this patient with this doctor (web: PhysioPackageBox).
+  const packagesQuery = useQuery({
+    queryKey: ['physio-packages', event?.patientId, event?.resourceId],
+    queryFn: () => getPackages(event!.patientId, true, event!.resourceId),
+    enabled: !!event,
+  });
+
   if (!event) {
     return <Redirect href="/(tabs)/calendar" />;
   }
@@ -161,10 +176,13 @@ export default function OrdersScreen() {
   const currency = selectedProcedure?.currency ?? init?.procedures[0]?.currency ?? '';
   const numericPrice = Number(price);
   const numericDiscount = Number(discount) || 0;
-  const netPrice = Math.max(
-    0,
-    Number.isFinite(numericPrice) ? numericPrice - numericDiscount : 0,
-  );
+  const qty = Number(quantity);
+  const lineTotal = (Number.isFinite(numericPrice) ? numericPrice : 0) * (qty || 1);
+  const netPrice = Math.max(0, lineTotal - numericDiscount);
+  // Physio: a quantity of 2+ sells a package of sessions (web rule).
+  const isPhysio = packagesQuery.data?.is_physio ?? false;
+  const isPackage = isPhysio && Number.isInteger(qty) && qty >= 2;
+  const packages = packagesQuery.data?.data ?? [];
 
   const goBack = () => {
     clearEvent();
@@ -180,6 +198,8 @@ export default function OrdersScreen() {
     setStatus(null);
     setVisitNotes('');
     setProductIds([]);
+    setQuantity('1');
+    setFirstSession(true);
     setFormError(null);
   };
 
@@ -199,6 +219,14 @@ export default function OrdersScreen() {
     }
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
       setFormError('Price must be a positive number');
+      return;
+    }
+    if (!Number.isInteger(qty) || qty < 1) {
+      setFormError('Quantity must be a whole number of 1 or more');
+      return;
+    }
+    if (numericDiscount > lineTotal) {
+      setFormError(`Discount cannot be more than ${formatAmount(lineTotal)}`);
       return;
     }
     // Status is only asked for (and required) on dental specialties. Non-dental
@@ -224,7 +252,8 @@ export default function OrdersScreen() {
       status: rowStatus,
       visitNotes,
       currency: selectedProcedure.currency,
-      quantity: 1,
+      quantity: qty,
+      package_first_session: isPackage ? firstSession : undefined,
     };
     setStaged((prev) => [...prev, row]);
     resetForm();
@@ -441,6 +470,14 @@ export default function OrdersScreen() {
         <ReadOnlyField label="Visit Date" value={visitDate} />
       </View>
 
+      {packages.length > 0 ? (
+        <PhysioPackagesCard
+          packages={packages}
+          bookingId={event.extendedProps?.mainId ?? Number(event.id)}
+          onChanged={() => packagesQuery.refetch()}
+        />
+      ) : null}
+
       <View style={styles.formBlock}>
         {showTooth ? (
           <>
@@ -471,6 +508,20 @@ export default function OrdersScreen() {
               <View style={styles.flex1}>{priceField}</View>
               <View style={styles.flex1}>{discountField}</View>
             </View>
+            {!pickProducts ? (
+              <TextInput
+                label="Quantity"
+                keyboardType="number-pad"
+                value={quantity}
+                onChangeText={setQuantity}
+              />
+            ) : null}
+            {isPackage ? (
+              <>
+                <Text style={styles.stagedNet}>Package of {qty} sessions</Text>
+                <Checkbox value={firstSession} onChange={setFirstSession} label="First session today" />
+              </>
+            ) : null}
           </>
         )}
 
@@ -520,7 +571,7 @@ export default function OrdersScreen() {
         <View style={styles.tableBlock}>
           <Text style={styles.sectionTitle}>Waiting validation</Text>
           {staged.map((row) => {
-            const rowNet = Math.max(0, row.procPrice - (row.discount || 0));
+            const rowNet = Math.max(0, row.procPrice * (row.quantity || 1) - (row.discount || 0));
             return (
               <View key={row.key} style={styles.stagedRow}>
                 <View style={styles.stagedTextBlock}>
@@ -531,7 +582,9 @@ export default function OrdersScreen() {
                     {row.selectedTooth || '—'} · {row.status.replace(/_/g, ' ')}
                   </Text>
                   <Text style={styles.stagedMeta} numberOfLines={1}>
-                    Price {formatAmount(row.procPrice)} · Disc {formatAmount(row.discount)} ·{' '}
+                    Price {formatAmount(row.procPrice)}
+                    {row.quantity > 1 ? ` ×${row.quantity}` : ''}
+                    {row.package_first_session !== undefined ? ` · Package of ${row.quantity}` : ''} · Disc {formatAmount(row.discount)} ·{' '}
                     <Text style={styles.stagedNet}>
                       Net {formatAmount(rowNet)} {row.currency}
                     </Text>

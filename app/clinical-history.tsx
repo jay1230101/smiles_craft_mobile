@@ -1,8 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { getPackages, undoPackageSession, type PhysioPackage } from '@/api/physio';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Screen } from '@/components/screen';
+import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
 import { useTerminology } from '@/hooks/use-terminology';
 import { useVisitsHistory } from '@/hooks/use-visits-history';
 import { formatDoctorName } from '@/lib/appointments';
@@ -19,6 +24,7 @@ export default function ClinicalHistoryScreen() {
   const event = useActiveAppointmentStore((s) => s.event);
   const clearEvent = useActiveAppointmentStore((s) => s.clear);
   const t = useTerminology();
+  const [tab, setTab] = useState<'visits' | 'packages'>('visits');
 
   if (!event) {
     return <Redirect href="/(tabs)/calendar" />;
@@ -54,7 +60,25 @@ export default function ClinicalHistoryScreen() {
         </View>
       </View>
 
-      <VisitsTab patientId={event.patientId} />
+      <View style={styles.tabs}>
+        {(['visits', 'packages'] as const).map((k) => (
+          <Pressable
+            key={k}
+            accessibilityRole="button"
+            onPress={() => setTab(k)}
+            style={[styles.tabBtn, tab === k && styles.tabOn]}>
+            <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>
+              {k === 'visits' ? 'Visits' : 'Packages'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === 'visits' ? (
+        <VisitsTab patientId={event.patientId} />
+      ) : (
+        <PackagesTab patientId={event.patientId} />
+      )}
     </Screen>
   );
 }
@@ -83,6 +107,95 @@ function VisitsTab({ patientId }: { patientId: number }) {
       {data.map((v) => (
         <VisitCard key={v.id} visit={v} />
       ))}
+    </View>
+  );
+}
+
+// Physio packages, like the web's PhysioPackages: undo the last session.
+function PackagesTab({ patientId }: { patientId: number }) {
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['physio-packages-all', patientId],
+    queryFn: () => getPackages(patientId),
+  });
+  const { pages, can } = useAuthorizedPages();
+  const canUndo = pages ? can('physio_package_undo') : false;
+  const [undoPkg, setUndoPkg] = useState<PhysioPackage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const lastOf = (pkg: PhysioPackage) => pkg.sessions.filter((x) => !x.cancelled).at(-1);
+  const last = undoPkg ? lastOf(undoPkg) : undefined;
+
+  const confirmUndo = async () => {
+    if (!undoPkg) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await undoPackageSession(undoPkg.id);
+      await refetch();
+    } catch {
+      setError('Could not undo the session');
+    } finally {
+      setBusy(false);
+      setUndoPkg(null);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.primary[500]} />
+      </View>
+    );
+  }
+  if (isError) return <Text style={styles.errorText}>Could not load packages.</Text>;
+  const list = data?.data ?? [];
+  if (list.length === 0) return <Text style={styles.emptyText}>No packages.</Text>;
+
+  return (
+    <View style={styles.list}>
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {list.map((pkg) => (
+        <View key={pkg.id} style={styles.card}>
+          <View style={styles.cardHead}>
+            <Text style={styles.cardTitle} numberOfLines={2}>
+              {pkg.procedure} · Package of {pkg.total_sessions}
+            </Text>
+            <Text style={styles.cardDate}>{pkg.status}</Text>
+          </View>
+          <View style={styles.cardRow}>
+            <Stat label="Used" value={`${pkg.used} / ${pkg.total_sessions}`} />
+            <Stat label="Paid" value={`${pkg.amount_paid} ${pkg.currency}`} />
+            <Stat label="Remaining" value={`${pkg.remaining_balance} ${pkg.currency}`} />
+          </View>
+          {pkg.sessions.map((x) => (
+            <Text key={x.id} style={styles.cardMeta}>
+              #{x.number} {x.date} {formatDoctorName(x.provider)}
+              {x.cancelled ? <Text style={styles.undone}> Undone</Text> : null}
+            </Text>
+          ))}
+          {canUndo && pkg.used > 0 ? (
+            <Pressable accessibilityRole="button" onPress={() => setUndoPkg(pkg)}>
+              <Text style={styles.undoText}>Undo last session</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ))}
+      <ConfirmDialog
+        visible={!!undoPkg}
+        variant="danger"
+        title="Undo last session"
+        message={
+          undoPkg && last
+            ? `Session ${last.number} of ${undoPkg.total_sessions} (${last.date}) will be undone.`
+            : ''
+        }
+        cancelLabel="Cancel"
+        confirmLabel="Undo session"
+        loading={busy}
+        onCancel={() => setUndoPkg(null)}
+        onConfirm={confirmUndo}
+      />
     </View>
   );
 }
@@ -124,6 +237,34 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  tabs: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  tabBtn: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.background.surface,
+  },
+  tabOn: {
+    backgroundColor: colors.primary[500],
+  },
+  tabText: {
+    ...typography.label.medium,
+    color: colors.neutral[500],
+  },
+  tabTextOn: {
+    color: colors.text.inverse,
+  },
+  undone: {
+    color: colors.danger[500],
+  },
+  undoText: {
+    ...typography.label.medium,
+    color: colors.danger[500],
+    marginTop: spacing.xs,
+  },
   container: {
     paddingTop: spacing.sm,
     gap: spacing.xl,

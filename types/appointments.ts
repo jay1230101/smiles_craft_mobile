@@ -36,6 +36,8 @@ export type BackendEvent = {
     // Same flags the web's OrdersModal reads.
     show_tooth_number?: boolean;
     show_esthetic_field?: boolean;
+    // Doctor's specialty id: the Orders screen lists only its procedures.
+    specialty?: string | null;
     room?: string | null;
     color?: string | null;
     // Branch name, added on the phone in "All Branches" view only.
