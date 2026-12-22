@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { addExpenseRequest, getVendorsRequest } from '@/api/expenses';
+import { addExpenseRequest, editExpenseRequest, getVendorsRequest } from '@/api/expenses';
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
@@ -16,11 +16,15 @@ import { colors, spacing, typography } from '@/theme';
 export default function ExpenseNewScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const allBranches = useBranchStore((st) => st.selected === 'all');
+  // with an id this screen edits that expense
+  const p = useLocalSearchParams<{ id?: string; expense?: string; amount?: string; remark?: string }>();
+  const editId = p.id ? Number(p.id) : null;
+  // editing works under All Branches too, adding does not
+  const allBranches = useBranchStore((st) => st.selected === 'all') && !editId;
   const { data: vendors = [], isLoading } = useQuery({ queryKey: ['vendors'], queryFn: getVendorsRequest });
-  const [vendor, setVendor] = useState<string | null>(null);
-  const [amount, setAmount] = useState('');
-  const [remark, setRemark] = useState('');
+  const [vendor, setVendor] = useState<string | null>(p.expense ?? null);
+  const [amount, setAmount] = useState(p.amount ?? '');
+  const [remark, setRemark] = useState(p.remark ?? '');
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -31,9 +35,16 @@ export default function ExpenseNewScreen() {
     }
     setSaving(true);
     try {
-      const res = await addExpenseRequest({ description: vendor, amount: value, area: remark });
-      Alert.alert('Add expense', res?.message ?? 'Saved');
-      if (res?.success) {
+      let res: { message?: string; ok: boolean };
+      if (editId) {
+        const r = await editExpenseRequest({ id: editId, expense: vendor, remark, amount: value });
+        res = { message: r?.message, ok: r?.status === 'success' };
+      } else {
+        const r = await addExpenseRequest({ description: vendor, amount: value, area: remark });
+        res = { message: r?.message, ok: !!r?.success };
+      }
+      Alert.alert(editId ? 'Edit expense' : 'Add expense', res.message ?? 'Saved');
+      if (res.ok) {
         queryClient.invalidateQueries({ queryKey: ['expenses-summary'] });
         queryClient.invalidateQueries({ queryKey: ['expense-periods'] });
         router.back();
@@ -49,7 +60,7 @@ export default function ExpenseNewScreen() {
     <Screen contentContainerStyle={styles.container} edges={['top']}>
       <View style={styles.header}>
         <BackButton />
-        <Text style={styles.title}>Add expense</Text>
+        <Text style={styles.title}>{editId ? 'Edit expense' : 'Add expense'}</Text>
       </View>
       {allBranches ? <Text style={styles.warn}>Choose one branch first (not All Branches).</Text> : null}
       <Select

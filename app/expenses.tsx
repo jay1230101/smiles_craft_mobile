@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { Ionicons } from '@expo/vector-icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { getExpensePeriodsRequest, getExpensesSummaryRequest, getVendorsRequest } from '@/api/expenses';
+import { deleteExpenseRequest, getExpensePeriodsRequest, getExpensesSummaryRequest, getVendorsRequest } from '@/api/expenses';
 import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { Select } from '@/components/select';
@@ -12,7 +13,7 @@ import { colors, spacing, typography } from '@/theme';
 
 const money = (n: number) => `$${(Number.isFinite(n) ? n : 0).toFixed(2)}`;
 
-// View clinic expenses by period and category (read only). "+ Add" opens expense-new.
+// View clinic expenses by period and category. "+ Add" and the pencil open expense-new.
 export default function ExpensesScreen() {
   const router = useRouter();
   const branch = useBranchStore((st) => st.selected);
@@ -29,6 +30,23 @@ export default function ExpensesScreen() {
   const periodOptions = [{ value: 'all', label: 'All periods' }, ...(periods.data ?? []).map((p) => ({ value: p, label: p }))];
   const categoryOptions = [{ value: '', label: 'All categories' }, ...(vendors.data ?? []).map((v) => ({ value: v.name, label: v.name }))];
   const total = (summary.data ?? []).reduce((sum, p) => sum + p.total, 0);
+  const queryClient = useQueryClient();
+
+  const remove = (id: number) =>
+    Alert.alert('Delete expense', 'Delete this expense?', [
+      { text: 'No', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          // on an error (403, 404) the server's message is in e.response.data
+          const res = await deleteExpenseRequest(id).catch((e) => e?.response?.data);
+          Alert.alert('Delete expense', res?.message ?? 'Could not delete the expense.');
+          queryClient.invalidateQueries({ queryKey: ['expenses-summary'] });
+          queryClient.invalidateQueries({ queryKey: ['expense-periods'] });
+        },
+      },
+    ]);
 
   return (
     <Screen contentContainerStyle={styles.container} edges={['top']}>
@@ -70,6 +88,19 @@ export default function ExpensesScreen() {
                     {i.date?.slice(0, 10)} · {i.expense}{i.remark ? ` · ${i.remark}` : ''}
                   </Text>
                   <Text style={styles.muted}>{money(i.amount)}</Text>
+                  <Pressable
+                    hitSlop={8}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/expense-new',
+                        params: { id: i.id, expense: i.expense, amount: i.amount, remark: i.remark ?? '' },
+                      } as never)
+                    }>
+                    <Ionicons name="create-outline" size={18} color={colors.primary[500]} />
+                  </Pressable>
+                  <Pressable hitSlop={8} onPress={() => remove(i.id)}>
+                    <Ionicons name="trash-outline" size={18} color={colors.danger[500]} />
+                  </Pressable>
                 </View>
               ))}
             </View>

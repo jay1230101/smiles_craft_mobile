@@ -36,3 +36,13 @@ export async function getExpensesSummaryRequest(period: string, expense: string)
   });
   return data?.data ?? [];
 }
+
+export async function editExpenseRequest(body: { id: number; expense: string; remark: string; amount: number }) {
+  const { data } = await apiClient.post<{ status: string; message: string }>('/edit-expense', body);
+  return data;
+}
+
+export async function deleteExpenseRequest(id: number) {
+  const { data } = await apiClient.post<{ status: string; message: string }>('/delete-expense', { id });
+  return data;
+}
