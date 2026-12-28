@@ -8,7 +8,7 @@ import { getPackages, undoPackageSession, type PhysioPackage } from '@/api/physi
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Screen } from '@/components/screen';
 import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
-import { useTerminology } from '@/hooks/use-terminology';
+import { useSpecialtyFlags, useTerminology } from '@/hooks/use-terminology';
 import { useVisitsHistory } from '@/hooks/use-visits-history';
 import { formatDoctorName } from '@/lib/appointments';
 import { ms, s } from '@/lib/responsive';
@@ -24,6 +24,7 @@ export default function ClinicalHistoryScreen() {
   const event = useActiveAppointmentStore((s) => s.event);
   const clearEvent = useActiveAppointmentStore((s) => s.clear);
   const t = useTerminology();
+  const showPackages = useSpecialtyFlags().data?.show_physio ?? false;
   const [tab, setTab] = useState<'visits' | 'packages'>('visits');
 
   if (!event) {
@@ -61,7 +62,7 @@ export default function ClinicalHistoryScreen() {
       </View>
 
       <View style={styles.tabs}>
-        {(['visits', 'packages'] as const).map((k) => (
+        {(showPackages ? (['visits', 'packages'] as const) : (['visits'] as const)).map((k) => (
           <Pressable
             key={k}
             accessibilityRole="button"
