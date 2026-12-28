@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { deleteExpenseRequest, getExpensePeriodsRequest, getExpensesSummaryRequest, getVendorsRequest } from '@/api/expenses';
+import { EXPENSE_TYPES, deleteExpenseRequest, getExpensePeriodsRequest, getExpensesSummaryRequest, getVendorsRequest } from '@/api/expenses';
 import { BackButton } from '@/components/back-button';
 import { Screen } from '@/components/screen';
 import { Select } from '@/components/select';
@@ -28,7 +28,8 @@ export default function ExpensesScreen() {
   });
 
   const periodOptions = [{ value: 'all', label: 'All periods' }, ...(periods.data ?? []).map((p) => ({ value: p, label: p }))];
-  const categoryOptions = [{ value: '', label: 'All categories' }, ...(vendors.data ?? []).map((v) => ({ value: v.name, label: v.name }))];
+  const names = [...EXPENSE_TYPES, ...(vendors.data ?? []).map((v) => v.name)];
+  const categoryOptions = [{ value: '', label: 'All categories' }, ...names.map((n) => ({ value: n, label: n }))];
   const total = (summary.data ?? []).reduce((sum, p) => sum + p.total, 0);
   const queryClient = useQueryClient();
 

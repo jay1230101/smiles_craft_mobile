@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { addExpenseRequest, editExpenseRequest, getVendorsRequest } from '@/api/expenses';
+import { EXPENSE_TYPES, addExpenseRequest, editExpenseRequest, getVendorsRequest } from '@/api/expenses';
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
@@ -30,7 +30,7 @@ export default function ExpenseNewScreen() {
   const save = async () => {
     const value = Number(amount);
     if (!vendor || !(value > 0)) {
-      Alert.alert('Add expense', 'Choose a vendor and enter an amount.');
+      Alert.alert('Add expense', 'Choose an expense or vendor and enter an amount.');
       return;
     }
     setSaving(true);
@@ -64,13 +64,12 @@ export default function ExpenseNewScreen() {
       </View>
       {allBranches ? <Text style={styles.warn}>Choose one branch first (not All Branches).</Text> : null}
       <Select
-        label="Vendor"
-        placeholder="Choose a vendor"
+        label="Expense / vendor"
+        placeholder="Choose an expense or vendor"
         value={vendor}
-        options={vendors.map((v) => ({ value: v.name, label: v.name }))}
+        options={[...EXPENSE_TYPES, ...vendors.map((v) => v.name)].map((n) => ({ value: n, label: n }))}
         onChange={setVendor}
         loading={isLoading}
-        emptyMessage="No vendors yet"
       />
       <TextInput label="Amount" keyboardType="numeric" value={amount} onChangeText={setAmount} />
       <TextInput label="Remark" value={remark} onChangeText={setRemark} />

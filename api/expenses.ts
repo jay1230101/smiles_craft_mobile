@@ -2,6 +2,9 @@ import { apiClient } from './client';
 
 export type Vendor = { id: number; name: string };
 
+// same list as the web app (frontend/utils/expenseTypes.js)
+export const EXPENSE_TYPES = ['Salaries', 'Rent', 'Electricity', 'Water', 'Municipality', 'Others'];
+
 export async function getVendorsRequest(): Promise<Vendor[]> {
   const { data } = await apiClient.get<Vendor[]>('/get_vendors');
   return Array.isArray(data) ? data : [];
