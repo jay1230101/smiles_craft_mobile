@@ -400,8 +400,9 @@ export default function OrdersScreen() {
   // their props across both branches.
   const procedureField = (
     <Select<string>
+      searchable
       label="Select Procedure"
-      placeholder="Search procedure…"
+      placeholder="Select procedure…"
       value={procedureId}
       options={procedureOptions}
       onChange={(v) => setProcedureId(v)}

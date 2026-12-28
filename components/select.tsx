@@ -2,11 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type StyleProp,
   type ViewStyle,
@@ -33,6 +36,7 @@ type Props<T extends string | number> = {
   loading?: boolean;
   emptyMessage?: string;
   containerStyle?: StyleProp<ViewStyle>;
+  searchable?: boolean;
 };
 
 export function Select<T extends string | number>({
@@ -47,8 +51,16 @@ export function Select<T extends string | number>({
   loading,
   emptyMessage = 'No options available',
   containerStyle,
+  searchable,
 }: Props<T>) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
   const insets = useSafeAreaInsets();
   const showError = !!error;
   const selected = options.find((o) => o.value === value);
@@ -82,62 +94,77 @@ export function Select<T extends string | number>({
         transparent
         visible={open}
         animationType="fade"
-        onRequestClose={() => setOpen(false)}
+        onRequestClose={close}
         statusBarTranslucent
         presentationStyle="overFullScreen">
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable
-            style={[styles.sheet, { paddingBottom: spacing.xxl + insets.bottom }]}
-            onPress={() => {}}>
-            {label ? <Text style={styles.sheetTitle}>{label}</Text> : null}
-            {loading ? (
-              <View style={styles.sheetEmpty}>
-                <ActivityIndicator color={colors.primary[500]} />
-                <Text style={styles.sheetEmptyText}>Loading…</Text>
-              </View>
-            ) : options.length === 0 ? (
-              <View style={styles.sheetEmpty}>
-                <Text style={styles.sheetEmptyText}>{emptyMessage}</Text>
-              </View>
-            ) : (
-              <ScrollView
-                style={styles.sheetList}
-                contentContainerStyle={styles.sheetListContent}
-                showsVerticalScrollIndicator={false}>
-                {options.map((opt) => {
-                  const isSelected = opt.value === value;
-                  return (
-                    <Pressable
-                      key={String(opt.value)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: isSelected }}
-                      onPress={() => {
-                        onChange(opt.value);
-                        setOpen(false);
-                      }}
-                      style={({ pressed }) => [
-                        styles.option,
-                        isSelected && styles.optionSelected,
-                        pressed && styles.optionPressed,
-                      ]}>
-                      <Text
-                        style={[
-                          styles.optionLabel,
-                          isSelected && styles.optionLabelSelected,
-                        ]}
-                        numberOfLines={1}>
-                        {opt.label}
-                      </Text>
-                      {isSelected ? (
-                        <Ionicons name="checkmark" size={s(20)} color={colors.primary[500]} />
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            )}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Pressable style={styles.backdrop} onPress={close}>
+            <Pressable
+              style={[styles.sheet, { paddingBottom: spacing.xxl + insets.bottom }]}
+              onPress={() => {}}>
+              {label ? <Text style={styles.sheetTitle}>{label}</Text> : null}
+              {searchable ? (
+                <TextInput
+                  style={styles.search}
+                  placeholder="Search…"
+                  value={query}
+                  onChangeText={setQuery}
+                  autoCorrect={false}
+                />
+              ) : null}
+              {loading ? (
+                <View style={styles.sheetEmpty}>
+                  <ActivityIndicator color={colors.primary[500]} />
+                  <Text style={styles.sheetEmptyText}>Loading…</Text>
+                </View>
+              ) : options.length === 0 ? (
+                <View style={styles.sheetEmpty}>
+                  <Text style={styles.sheetEmptyText}>{emptyMessage}</Text>
+                </View>
+              ) : (
+                <ScrollView
+                  style={styles.sheetList}
+                  contentContainerStyle={styles.sheetListContent}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}>
+                  {shown.length === 0 ? <Text style={styles.sheetEmptyText}>No match</Text> : null}
+                  {shown.map((opt) => {
+                    const isSelected = opt.value === value;
+                    return (
+                      <Pressable
+                        key={String(opt.value)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        onPress={() => {
+                          onChange(opt.value);
+                          close();
+                        }}
+                        style={({ pressed }) => [
+                          styles.option,
+                          isSelected && styles.optionSelected,
+                          pressed && styles.optionPressed,
+                        ]}>
+                        <Text
+                          style={[
+                            styles.optionLabel,
+                            isSelected && styles.optionLabelSelected,
+                          ]}
+                          numberOfLines={1}>
+                          {opt.label}
+                        </Text>
+                        {isSelected ? (
+                          <Ionicons name="checkmark" size={s(20)} color={colors.primary[500]} />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -210,6 +237,14 @@ const styles = StyleSheet.create({
     color: colors.neutral[500],
     paddingHorizontal: spacing.sm,
     paddingBottom: spacing.md,
+  },
+  search: {
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: s(10),
+    marginBottom: spacing.sm,
   },
   sheetList: {
     flexGrow: 0,
