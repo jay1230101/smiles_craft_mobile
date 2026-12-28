@@ -97,6 +97,11 @@ export const endpoints = {
     use: '/physio-package-use',
     undo: '/physio-package-undo',
   },
+  generalInfo: {
+    questions: '/flags',
+    answers: '/general-info',
+    save: '/save-general-info',
+  },
   reminders: {
     templates: '/getActiveTemplates',
     store: '/store_reminders',

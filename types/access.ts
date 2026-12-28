@@ -15,6 +15,7 @@ export type MobilePageKey =
   | 'financial_reports'
   | 'patient_chats'
   | 'documentation'
+  | 'general_info'
   | 'physio_package_undo';
 
 // Raw response: every page -> 0 | 1 (sometimes true/false). Unknown keys are

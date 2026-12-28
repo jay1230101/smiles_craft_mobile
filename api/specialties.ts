@@ -16,6 +16,7 @@ export type SpecialtyFlags = {
   show_gen_info: boolean;
   show_message_only: boolean;
   show_physio: boolean;
+  show_general_info_page: boolean;
   use_rooms: boolean;
 };
 
@@ -31,6 +32,7 @@ export const DEFAULT_SPECIALTY_FLAGS: SpecialtyFlags = {
   show_gen_info: false,
   show_message_only: false,
   show_physio: false,
+  show_general_info_page: false,
   use_rooms: false,
 };
 

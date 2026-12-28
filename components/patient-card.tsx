@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
+import { useSpecialtyFlags } from '@/hooks/use-terminology';
 import { ms, s, screenWidth } from '@/lib/responsive';
 import { useActiveAppointmentStore } from '@/store/active-appointment';
 import { colors, spacing, typography } from '@/theme';
@@ -41,6 +42,8 @@ function PatientCardBase({ patient, onEdit, onDelete }: Props) {
   // menu item when the role isn't granted it.
   const { can } = useAuthorizedPages();
   const canFiles = can('documentation');
+  const showGeneralInfo = useSpecialtyFlags().data?.show_general_info_page ?? false;
+  const canGeneralInfo = showGeneralInfo && can('general_info');
   const setActiveEvent = useActiveAppointmentStore((s) => s.setEvent);
 
   const initials = getInitials(patient.name, patient.family);
@@ -157,6 +160,27 @@ function PatientCardBase({ patient, onEdit, onDelete }: Props) {
                 <Ionicons name="library-outline" size={ms(18)} color={HEADING_COLOR} />
                 <Text style={[styles.menuLabel, { color: HEADING_COLOR }]}>Clinical History</Text>
               </Pressable>
+              {canGeneralInfo ? (
+                <>
+                  <View style={styles.menuDivider} />
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      closeMenu();
+                      router.push({
+                        pathname: '/general-info',
+                        params: {
+                          patientId: String(patient.id),
+                          patientName: [patient.name, patient.family].filter(Boolean).join(' '),
+                        },
+                      } as never);
+                    }}
+                    style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}>
+                    <Ionicons name="clipboard-outline" size={ms(18)} color={HEADING_COLOR} />
+                    <Text style={[styles.menuLabel, { color: HEADING_COLOR }]}>General Info</Text>
+                  </Pressable>
+                </>
+              ) : null}
               <View style={styles.menuDivider} />
               <Pressable
                 accessibilityRole="button"

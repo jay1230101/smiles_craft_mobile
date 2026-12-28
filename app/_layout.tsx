@@ -135,6 +135,10 @@ export default function RootLayout() {
             options={{ headerShown: false, presentation: 'modal' }}
           />
           <Stack.Screen
+            name="general-info"
+            options={{ headerShown: false, presentation: 'modal' }}
+          />
+          <Stack.Screen
             name="appointments-search"
             options={{ headerShown: false, presentation: 'modal' }}
           />
