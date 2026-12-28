@@ -92,7 +92,8 @@ export default function GeneralInfoScreen() {
                 value={input[q.id]?.remark ?? ''}
                 onChangeText={(remark) => set(q.id, { remark })}
                 placeholder="Remark"
-                maxLength={30}
+                maxLength={255}
+                multiline
                 style={styles.remark}
               />
             </View>
@@ -126,7 +127,7 @@ const styles = StyleSheet.create({
   pillOn: { backgroundColor: colors.brand, borderColor: colors.brand },
   pillText: { color: colors.text.primary },
   pillTextOn: { color: '#fff' },
-  remark: { borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.sm, paddingHorizontal: spacing.sm, height: s(38) },
+  remark: { borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.sm, paddingHorizontal: spacing.sm, minHeight: s(38), textAlignVertical: 'top' },
   saveBtn: { backgroundColor: colors.brand, borderRadius: radius.md, padding: spacing.md, alignItems: 'center' },
   saveText: { color: '#fff', fontWeight: '600' },
 });
