@@ -379,7 +379,8 @@ export default function CalendarScreen() {
             style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
             <Ionicons name="chevron-back" size={s(20)} color={colors.neutral[500]} />
           </Pressable>
-          <Text style={[styles.dateText, isOnToday && styles.dateTextToday]}>{dateLabel}</Text>
+          <Text style={[styles.dateText, styles.dateShrink, isOnToday && styles.dateTextToday]}
+            numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{dateLabel}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={view === 'Week' ? 'Next week' : view === 'Month' ? 'Next month' : 'Next day'}
@@ -757,11 +758,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.lg,
+    paddingHorizontal: s(32),
   },
   chevron: {
     padding: spacing.xs,
   },
   searchBtn: { position: 'absolute', right: 0, padding: spacing.xs },
+  dateShrink: { flexShrink: 1 },
   zoomRow: { flexDirection: 'row' },
   pressed: {
     opacity: 0.6,
