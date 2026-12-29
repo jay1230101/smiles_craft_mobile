@@ -352,7 +352,7 @@ function WeekEventCard({
     };
   });
 
-  const c = event.extendedProps?.color;
+  const c = deriveStatus(event) === 'confirmed' ? null : event.extendedProps?.color; // confirmed = green
   const cancelled = deriveStatus(event) === 'cancelled';
   const grey = { border: colors.danger[500], bg: colors.neutral[200], dot: colors.danger[500] };
   const palette = cancelled ? grey : c ? { border: c, bg: c, dot: c } : paletteForStatus(deriveStatus(event));

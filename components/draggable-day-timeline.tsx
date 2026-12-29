@@ -276,7 +276,8 @@ function DraggableEventCard({
 
   const palette = paletteForEvent(event);
   const cancelled = deriveStatus(event) === 'cancelled';
-  const ink = event.extendedProps?.color || cancelled ? { color: '#FFFFFF' } : null; // white text
+  const confirmed = deriveStatus(event) === 'confirmed';
+  const ink = (event.extendedProps?.color && !confirmed) || cancelled ? { color: '#FFFFFF' } : null; // white text
   const fullName = `${(event.name ?? '').trim()} ${(event.family ?? '').trim()}`.trim();
   const timeRange = `${formatEventTime(event.start)} - ${formatEventTime(event.end)}`;
   const treatment = event.extendedProps?.procedure ?? '';
@@ -387,7 +388,7 @@ function DraggableEventCard({
 
 function paletteForEvent(event: BackendEvent): { border: string; bg: string; dot: string } {
   if (deriveStatus(event) === 'cancelled') return { border: colors.danger[500], bg: colors.neutral[200], dot: colors.danger[500] };
-  const c = event.extendedProps?.color;
+  const c = deriveStatus(event) === 'confirmed' ? null : event.extendedProps?.color; // confirmed = green
   if (c) return { border: c, bg: c, dot: '#FFFFFF' }; // solid colour chosen at booking (rooms)
   const status = deriveStatus(event);
   if (status === 'confirmed') {
