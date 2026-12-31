@@ -18,6 +18,7 @@ export type SpecialtyFlags = {
   show_physio: boolean;
   show_general_info_page: boolean;
   use_rooms: boolean;
+  mass_allowed: boolean;
 };
 
 // The endpoint 404s ("Specialty not found") when no specialty is configured.
@@ -34,6 +35,7 @@ export const DEFAULT_SPECIALTY_FLAGS: SpecialtyFlags = {
   show_physio: false,
   show_general_info_page: false,
   use_rooms: false,
+  mass_allowed: false,
 };
 
 export async function getSpecialtiesRequest(): Promise<SpecialtyFlags> {
@@ -46,6 +48,7 @@ export async function getSpecialtiesRequest(): Promise<SpecialtyFlags> {
       ...data,
       show_trainer: Boolean(data?.show_trainer),
       use_rooms: Boolean(data?.use_rooms),
+      mass_allowed: Boolean(data?.mass_allowed),
     };
   } catch (err) {
     console.log('[specialties] ERROR (defaulting to clinical)', err);

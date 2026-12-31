@@ -16,7 +16,9 @@ export type MobilePageKey =
   | 'patient_chats'
   | 'documentation'
   | 'general_info'
-  | 'physio_package_undo';
+  | 'physio_package_undo'
+  | 'whatsapp_mass'
+  | 'show_dashboard';
 
 // Raw response: every page -> 0 | 1 (sometimes true/false). Unknown keys are
 // tolerated so a backend addition never breaks the parse.

@@ -150,6 +150,8 @@ export default function RootLayout() {
             name="expenses"
             options={{ headerShown: false, presentation: 'modal' }}
           />
+          <Stack.Screen name="mass-messaging" options={{ headerShown: false }} />
+          <Stack.Screen name="mass-dashboard" options={{ headerShown: false }} />
         </Stack>
             <StatusBar style="auto" />
           </ThemeProvider>

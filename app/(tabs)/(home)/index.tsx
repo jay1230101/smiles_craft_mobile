@@ -7,6 +7,7 @@ import { AppointmentCard } from '@/components/appointment-card';
 import { BranchSwitcher } from '@/components/branch-switcher';
 import { DoctorPicker } from '@/components/doctor-picker';
 import { LinkText } from '@/components/link-text';
+import { MessagesHome } from '@/components/messages-home';
 import { ChatButton } from '@/components/chat-button';
 import { NotificationButton } from '@/components/notification-button';
 import { ProfileButton } from '@/components/profile-button';
@@ -14,6 +15,7 @@ import { Screen } from '@/components/screen';
 import { SummaryCard } from '@/components/summary-card';
 import { useAllEvents } from '@/hooks/use-appointments';
 import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
+import { useSpecialtyFlags } from '@/hooks/use-terminology';
 import { useMappedDoctors } from '@/hooks/use-mapped-doctors';
 import { usePatientChats } from '@/hooks/use-patient-chats';
 import type { Doctor } from '@/types/doctors';
@@ -88,7 +90,8 @@ export default function HomeScreen() {
   // Page permissions (same access the clinic admin set on the web). Gate the
   // Chat button here and, if the user isn't allowed Home at all, send them to
   // their first allowed tab.
-  const { can, firstAllowedTab } = useAuthorizedPages();
+  const { can, firstAllowedTab, isLoading: pagesLoading } = useAuthorizedPages();
+  const massAllowed = (useSpecialtyFlags().data?.mass_allowed ?? false) && can('whatsapp_mass');
 
   // Same rule as the Calendar: non-owner doctors don't get the picker — they
   // only ever see their own appointments and any filter would be a no-op.
@@ -166,6 +169,9 @@ export default function HomeScreen() {
     if (target) return <Redirect href={target} />;
   }
 
+  // Messaging-only clinics have no appointments: show the Messages home.
+  if (!pagesLoading && !can('show_dashboard')) return <MessagesHome canSend={massAllowed} />;
+
   return (
     <Screen
       contentContainerStyle={[styles.container, { paddingBottom: safeBottomPadding }]}
@@ -238,6 +244,16 @@ export default function HomeScreen() {
           </View>
         </View>
       </View>
+
+      {massAllowed ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Mass messaging</Text>
+          <View style={styles.summaryRow}>
+            <LinkText label="Send mass WhatsApp" onPress={() => router.push('/mass-messaging' as never)} />
+            <LinkText label="Message status" onPress={() => router.push('/mass-dashboard' as never)} />
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <View style={styles.appointmentsHeader}>

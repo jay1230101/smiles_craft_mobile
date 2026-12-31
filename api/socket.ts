@@ -17,7 +17,9 @@ export type ServerEvent =
   | 'removeFromBills'
   | 'getPendingBills'
   | 'editedUser'
-  | 'getAddUsers';
+  | 'getAddUsers'
+  | 'massMessageStatus'
+  | 'massApprovalUpdated';
 
 let socket: Socket | null = null;
 let currentToken: string | null = null;

@@ -28,6 +28,8 @@ type Props = {
   error?: string | null;
   // Latest selectable date; defaults to today (we use the field for DOB).
   maximumDate?: Date;
+  // Date the picker opens on when empty; defaults to 1 Jan 1995 (DOB).
+  startDate?: Date;
   // Earliest selectable date; defaults to ~120 years ago.
   minimumDate?: Date;
   containerStyle?: StyleProp<ViewStyle>;
@@ -44,6 +46,7 @@ export function DateField({
   error,
   maximumDate,
   minimumDate,
+  startDate,
   containerStyle,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -58,7 +61,7 @@ export function DateField({
   const insets = useSafeAreaInsets();
   const showError = !!error;
 
-  const initial = parseDdMmYyyy(value) ?? new Date(1995, 0, 1);
+  const initial = parseDdMmYyyy(value) ?? startDate ?? new Date(1995, 0, 1);
   const max = maximumDate ?? new Date();
   const min = minimumDate ?? new Date(new Date().getFullYear() - 120, 0, 1);
 
