@@ -16,10 +16,9 @@ import {
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PatientCard } from '@/components/patient-card';
 import { Screen } from '@/components/screen';
-import { useAuthorizedPages } from '@/hooks/use-authorized-pages';
 import { useDeletePatient } from '@/hooks/use-delete-patient';
 import { usePatients } from '@/hooks/use-patients';
-import { useSpecialtyFlags, useTerminology } from '@/hooks/use-terminology';
+import { useTerminology } from '@/hooks/use-terminology';
 import { ms, s } from '@/lib/responsive';
 import type { Terminology } from '@/lib/terminology';
 import { useEditPatientStore } from '@/store/edit-patient';
@@ -33,8 +32,6 @@ const PARAGRAPH_COLOR = '#64748B';
 export default function RegisterScreen() {
   const router = useRouter();
   const t = useTerminology();
-  const { can } = useAuthorizedPages();
-  const massAllowed = (useSpecialtyFlags().data?.mass_allowed ?? false) && can('whatsapp_mass');
   const bottomTabHeight = useBottomTabBarHeight();
   const safeBottomPadding = Math.max(bottomTabHeight, 80) + spacing.xxl;
   const [query, setQuery] = useState('');
@@ -166,23 +163,6 @@ export default function RegisterScreen() {
           <Ionicons name="add" size={ms(24)} color="#FFFFFF" />
         </Pressable>
       </View>
-
-      {massAllowed ? (
-        <View style={styles.massRow}>
-          <Pressable
-            onPress={() => router.push('/mass-messaging' as never)}
-            style={({ pressed }) => [styles.massLink, pressed && styles.pressed]}>
-            <Ionicons name="logo-whatsapp" size={ms(16)} color={colors.primary[500]} />
-            <Text style={styles.massText}>Mass WhatsApp</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/mass-dashboard' as never)}
-            style={({ pressed }) => [styles.massLink, pressed && styles.pressed]}>
-            <Ionicons name="stats-chart" size={ms(16)} color={colors.primary[500]} />
-            <Text style={styles.massText}>Message status</Text>
-          </Pressable>
-        </View>
-      ) : null}
 
       <View style={styles.searchWrap}>
         <Ionicons name="search" size={ms(18)} color={PARAGRAPH_COLOR} />
@@ -374,26 +354,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary[500],
-  },
-  massRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  massLink: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-  },
-  massText: {
-    ...typography.label.medium,
-    color: colors.primary[500],
   },
   searchWrap: {
     flexDirection: 'row',

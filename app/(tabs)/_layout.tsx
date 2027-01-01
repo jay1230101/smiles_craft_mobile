@@ -78,6 +78,9 @@ export default function TabLayout() {
   const tabContentHeight = Platform.OS === 'ios' ? 56 : 56;
   const tabBarPaddingBottom = insets.bottom + SYSTEM_BAR_CLEARANCE;
   const tabBarHeight = tabContentHeight + tabBarPaddingBottom;
+  // Messaging-only clinic with no other tab: Home is the only screen, so hide the bar.
+  const onlyHome =
+    !can('show_dashboard') && !can('calendar') && !can('billing') && !can('financial_reports');
 
   return (
     <Tabs
@@ -89,6 +92,7 @@ export default function TabLayout() {
         tabBarStyle: [
           styles.tabBar,
           { height: tabBarHeight, paddingBottom: tabBarPaddingBottom },
+          onlyHome && { display: 'none' },
         ],
         tabBarItemStyle: styles.tabBarItem,
       }}>
@@ -107,7 +111,8 @@ export default function TabLayout() {
         name="register"
         options={{
           title: 'Register',
-          href: tabHref(can('register_patient')),
+          // Messaging-only clinics (no show_dashboard) don't register patients.
+          href: tabHref(can('register_patient') && can('show_dashboard')),
           tabBarIcon: ({ color }) => <TabIcon name="register" color={color} />,
           tabBarLabel: ({ focused, color }) => (
             <TabLabel focused={focused} color={color} label="Register" />

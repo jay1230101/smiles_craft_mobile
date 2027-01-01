@@ -13,6 +13,7 @@ export type MassApproval = {
   member_count: number;
   approvals_needed: number;
   approved_count: number;
+  decisions: { name: string; decision: string | null }[];
 };
 export type MassRow = {
   id: number;
@@ -23,6 +24,7 @@ export type MassRow = {
   upload_label: string | null;
   sent_values: { outstanding_amount?: string; payment_due_date?: string } | null;
   reply: string | null;
+  policy_type?: string | null;
   status: string;
   error: string | null;
   sent_at: string | null;
@@ -30,7 +32,13 @@ export type MassRow = {
   read_at: string | null;
 };
 export type MassCounts = { queued: number; sent: number; delivered: number; read: number; failed: number };
-export type MassFilters = { search?: string; status?: string; date_from?: string; date_to?: string };
+export type MassFilters = {
+  search?: string;
+  status?: string;
+  reply?: string;
+  date_from?: string;
+  date_to?: string;
+};
 type PickedFile = { uri: string; name: string; mimeType?: string };
 
 export async function uploadMassExcel(file: PickedFile) {
@@ -39,7 +47,14 @@ export async function uploadMassExcel(file: PickedFile) {
   const { data } = await apiClient.post('/upload-patients-excel', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
-  return data as { status: string; message: string };
+  return data as { status: string; message: string; upload?: { id: number } };
+}
+
+// Members of one upload (first 100), from the same list the web Registration page uses.
+export type UploadMember = { id: number; name: string; family: string | null; phone: string | null };
+export async function getUploadMembers(uploadId: number) {
+  const { data } = await apiClient.get('/registeredPatients', { params: { upload_id: uploadId, per_page: 20 } });
+  return { members: (data?.patients ?? []) as UploadMember[], total: (data?.total ?? 0) as number };
 }
 
 export async function getUploads(): Promise<MassUpload[]> {
@@ -61,6 +76,12 @@ export async function getActiveTemplates(): Promise<MassTemplate[]> {
 export async function requestApproval(selectedIds: number[], templateId: string) {
   const { data } = await apiClient.post('/mass-approval-request', { selectedIds, templateId });
   return data as { status: string; message: string; data?: MassApproval };
+}
+
+// The owners who get the approval request (names only are shown).
+export async function getMassApprovers(): Promise<string[]> {
+  const { data } = await apiClient.get('/mass-approvers');
+  return (data?.approvers ?? []).map((a: { name: string }) => a.name);
 }
 
 export async function getApprovalStatus(): Promise<MassApproval | null> {

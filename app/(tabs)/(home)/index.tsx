@@ -170,7 +170,7 @@ export default function HomeScreen() {
   }
 
   // Messaging-only clinics have no appointments: show the Messages home.
-  if (!pagesLoading && !can('show_dashboard')) return <MessagesHome canSend={massAllowed} />;
+  if (!pagesLoading && !can('show_dashboard')) return <MessagesHome canSend={massAllowed} canChats={can('patient_chats')} />;
 
   return (
     <Screen

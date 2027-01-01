@@ -6,7 +6,9 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import {
   getActiveTemplates,
   getApprovalStatus,
+  getMassApprovers,
   getUploadIds,
+  getUploadMembers,
   getUploads,
   requestApproval,
   sendMass,
@@ -24,7 +26,7 @@ import { colors, radius, spacing, typography } from '@/theme';
 const errorText = (e: any) => e?.response?.data?.message ?? 'Something went wrong';
 
 const STATUS_TEXT: Record<string, string> = {
-  pending: 'Waiting for approval',
+  pending: 'Waiting for the approvers',
   approved: 'Approved - ready to send',
   rejected: 'Rejected',
   expired: 'Expired - request a new approval',
@@ -43,6 +45,12 @@ export default function MassMessagingScreen() {
 
   const uploads = useQuery({ queryKey: ['mass-uploads'], queryFn: getUploads, enabled: allowed });
   const templates = useQuery({ queryKey: ['mass-templates'], queryFn: getActiveTemplates, enabled: allowed });
+  const approvers = useQuery({ queryKey: ['mass-approvers'], queryFn: getMassApprovers, enabled: allowed });
+  const members = useQuery({
+    queryKey: ['mass-members', uploadId],
+    queryFn: () => getUploadMembers(uploadId!),
+    enabled: allowed && !!uploadId,
+  });
   const ids = useQuery({
     queryKey: ['mass-ids', uploadId, templateId],
     queryFn: () => getUploadIds(uploadId!, templateId!),
@@ -95,7 +103,8 @@ export default function MassMessagingScreen() {
     try {
       const data = await uploadMassExcel(file);
       Alert.alert('Upload', data.message);
-      uploads.refetch();
+      await uploads.refetch();
+      if (data.upload?.id) setUploadId(data.upload.id); // show the new list right away
     } catch (e) {
       Alert.alert('Upload', errorText(e));
     } finally {
@@ -151,7 +160,8 @@ export default function MassMessagingScreen() {
     );
   }
 
-  const uploadOptions = (uploads.data ?? []).map((u) => ({ value: u.id, label: `${u.label} (${u.member_count})` }));
+  // Option 0 = no list, so the counts and members are hidden again.
+  const uploadOptions = [{ value: 0, label: 'No list' }, ...(uploads.data ?? []).map((u) => ({ value: u.id, label: `${u.label} (${u.member_count})` }))];
   const templateOptions = (templates.data ?? []).map((t) => ({ value: t.id, label: t.name }));
 
   return (
@@ -168,10 +178,28 @@ export default function MassMessagingScreen() {
         placeholder="Choose an upload"
         value={uploadId}
         options={uploadOptions}
-        onChange={setUploadId}
+        onChange={(v) => setUploadId(v || null)}
         loading={uploads.isLoading}
         emptyMessage="No uploads yet"
       />
+      {members.data ? (
+        <View style={styles.card}>
+          <Text style={styles.label}>
+            Members ({members.data.total}){members.data.total > 20 ? ' - first 20 shown' : ''}
+          </Text>
+          {members.data.members.map((m, i) => (
+            <View key={m.id} style={styles.memberRow}>
+              <Text style={styles.memberName} numberOfLines={1}>
+                {i + 1}. {m.name} {m.family ?? ''}
+              </Text>
+              <Text style={styles.muted} numberOfLines={1}>
+                {m.phone ?? '-'}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <Select
         label="Template"
         placeholder="Choose a template"
@@ -191,15 +219,26 @@ export default function MassMessagingScreen() {
         </Text>
       ) : null}
 
-      {approval && (matches || approval.status === 'used') ? (
+      {approval ? (
+        <View style={styles.card}>
+          <Text style={styles.label}>Approval - {approval.template_name ?? '-'}</Text>
+          <Text style={[styles.status, approval.status === 'rejected' && styles.rejected]}>
+            {STATUS_TEXT[approval.status] ?? approval.status} ({approval.approved_count} of {approval.approvals_needed})
+          </Text>
+          {approval.decisions.map((d) => (
+            <View key={d.name} style={styles.memberRow}>
+              <Text style={styles.memberName}>{d.name}</Text>
+              <Text style={d.decision === 'rejected' ? styles.rejected : d.decision === 'approved' ? styles.approved : styles.muted}>
+                {d.decision === 'approved' ? 'Approved' : d.decision === 'rejected' ? 'Rejected' : 'Waiting'}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : uploadId && templateId ? (
         <View style={styles.card}>
           <Text style={styles.label}>Approval</Text>
-          <Text style={[styles.status, approval.status === 'rejected' && { color: colors.danger[500] }]}>
-            {STATUS_TEXT[approval.status] ?? approval.status}
-          </Text>
           <Text style={styles.muted}>
-            {approval.template_name ?? 'Template'} - {approval.member_count} people - {approval.approved_count}/
-            {approval.approvals_needed} approved
+            The approval request will be sent to the owners: {approvers.data?.join(', ') || '-'}
           </Text>
         </View>
       ) : null}
@@ -223,5 +262,9 @@ const styles = StyleSheet.create({
   label: { ...typography.label.medium, color: colors.text.secondary },
   status: { ...typography.label.medium, color: colors.primary[500] },
   muted: { color: colors.text.secondary },
+  memberRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  memberName: { flex: 1, color: colors.text.primary },
   card: { borderWidth: 1, borderColor: colors.border.default, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
+  rejected: { color: colors.danger[500] },
+  approved: { color: colors.success[500] },
 });
